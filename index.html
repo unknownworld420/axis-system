@@ -169,41 +169,105 @@ s==="horse"?
 document.getElementById("output").style.display="none";
 }
 
+
 function calculate(){
-try{
-let rows=document.getElementById("entries").value
-.split("\n").filter(x=>x.trim()).map((line,i)=>{
-let p=line.split(",").map(x=>x.trim());
-let ability=Number(p[1]),form=Number(p[2]);
-if(!p[0]||!Number.isFinite(ability)||!Number.isFinite(form)||
-ability<0||ability>100||form<0||form>100)
-throw Error((i+1)+"行目の入力を確認してください");
-return{name:p[0],ability,form,line:p[4]||"",number:i+1};
-});
-if(rows.length<3)throw Error("3人以上のデータが必要です");
+  try{
+    const rows=document.getElementById("entries").value
+      .split("\n").filter(x=>x.trim()).map((line,i)=>{
+        let p=line.split(",").map(x=>x.trim());
+        let ability=Number(p[1]),form=Number(p[2]);
 
-let ranked=rows.map(x=>{
-let lineBonus=0;
-if(sport==="keirin"&&x.line){
-let mates=rows.filter(y=>y!==x&&y.line===x.line);
-if(mates.length)lineBonus=mates.reduce((s,y)=>s+y.ability,0)/mates.length*.12;
-}
-return {...x,score:x.ability*.65+x.form*.35+lineBonus};
-}).sort((a,b)=>b.score-a.score);
+        if(!p[0]||!Number.isFinite(ability)||!Number.isFinite(form)||
+          ability<0||ability>100||form<0||form>100){
+          throw Error((i+1)+"行目の能力・調子を確認してください");
+        }
 
-pending={
-id:Date.now(),sport,
-date:document.getElementById("date").value,
-venue:document.getElementById("venue").value,
-race:document.getElementById("race").value,
-ranked:ranked.map(x=>({name:x.name,number:x.number,score:x.score}))
-};
+        const optional=p.slice(4,8).map(v=>v===""||v===undefined?50:Number(v));
+        if(optional.some(v=>!Number.isFinite(v)||v<0||v>100)){
+          throw Error((i+1)+"行目の適性評価は0〜100で入力してください");
+        }
 
-document.getElementById("result").innerHTML=ranked.map((x,i)=>
-`<div class="row"><span>${i+1}位 ${x.name} (#${x.number})</span><b>${x.score.toFixed(1)}</b></div>`
-).join("");
-document.getElementById("output").style.display="block";
-}catch(e){alert(e.message)}
+        return {
+          name:p[0],ability,form,style:p[3]||"未入力",
+          line:p[4]||"",number:i+1,
+          distanceFit:optional[0],
+          surfaceFit:optional[1],
+          gateFit:optional[2],
+          recentFit:optional[3]
+        };
+      });
+
+    if(rows.length<3)throw Error("3人以上のデータが必要です");
+
+    let ranked=rows.map(x=>{
+      let score;
+
+      if(sport==="horse"){
+        score=
+          x.ability*.30+
+          x.form*.20+
+          x.distanceFit*.15+
+          x.surfaceFit*.10+
+          x.gateFit*.05+
+          x.recentFit*.20;
+      }else{
+        let lineBonus=0;
+        if(x.line){
+          let mates=rows.filter(y=>y!==x&&y.line===x.line);
+          if(mates.length){
+            lineBonus=mates.reduce((s,y)=>s+y.ability,0)/mates.length*.12;
+          }
+        }
+        score=x.ability*.65+x.form*.35+lineBonus;
+      }
+
+      return {...x,score};
+    }).sort((a,b)=>b.score-a.score);
+
+    if(sport==="horse"){
+      const max=ranked[0].score;
+      const weights=ranked.map(x=>Math.exp((x.score-max)/10));
+      const total=weights.reduce((a,b)=>a+b,0);
+
+      ranked=ranked.map((x,i)=>({
+        ...x,
+        winProb:weights[i]/total*100
+      }));
+    }
+
+    pending={
+      id:Date.now(),sport,
+      date:document.getElementById("date").value,
+      venue:document.getElementById("venue").value,
+      race:document.getElementById("race").value,
+      ranked:ranked.map(x=>({
+        name:x.name,number:x.number,
+        score:x.score,
+        winProb:x.winProb??null
+      }))
+    };
+
+    const safe=s=>String(s).replace(/[&<>"']/g,c=>({
+      "&":"&amp;","<":"&lt;",">":"&gt;",
+      '"':"&quot;","'":"&#39;"
+    }[c]));
+
+    document.getElementById("result").innerHTML=
+      (sport==="horse"
+        ?'<p>参考勝率（入力値から算出・未校正）</p>'
+        :'')
+      +ranked.map((x,i)=>
+        `<div class="row">
+          <span>${i+1}位 ${safe(x.name)} (#${x.number})</span>
+          <b>${x.score.toFixed(1)}
+          ${sport==="horse"?" / "+x.winProb.toFixed(1)+"%":""}</b>
+        </div>`
+      ).join("");
+
+    document.getElementById("output").style.display="block";
+  }catch(e){
+    alert(e.message);
+  }
 }
 
 function save(){
