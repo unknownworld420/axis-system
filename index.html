@@ -354,6 +354,54 @@ function axisHorseEngine(horses, conditions={}){
     winProbability:Number((weights[i]/total*100).toFixed(2))
   })).sort((a,b)=>b.score-a.score);
 }
+
+/* AXIS VALIDATION ENGINE v0.4 */
+function axisValidate(records){
+  const valid=records.filter(r=>
+    Array.isArray(r.ranked)&&
+    Array.isArray(r.actual)&&
+    r.actual.length>0
+  );
+
+  if(!valid.length){
+    return {
+      races:0,
+      exactFirst:0,
+      top3:0,
+      accuracy:0
+    };
+  }
+
+  let exactFirst=0;
+  let top3=0;
+  let total=0;
+
+  valid.forEach(r=>{
+    const predicted=r.ranked
+      .slice()
+      .sort((a,b)=>a.score-b.score)
+      .reverse()
+      .map(x=>x.number);
+
+    const actual=r.actual.map(Number);
+
+    if(predicted[0]===actual[0]) exactFirst++;
+
+    if(predicted.slice(0,3).some(n=>
+      actual.slice(0,3).includes(n)
+    )) top3++;
+
+    total++;
+  });
+
+  return {
+    races:total,
+    exactFirst,
+    top3,
+    accuracy:Number((exactFirst/total*100).toFixed(1)),
+    top3Rate:Number((top3/total*100).toFixed(1))
+  };
+}
 </script>
 </body>
 </html>
