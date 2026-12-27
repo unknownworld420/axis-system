@@ -3,406 +3,379 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0b0e12">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090d12">
 <title>AXIS SYSTEM</title>
 <style>
-:root {
-  --bg:#0b0e12; --panel:#141b22; --line:#29333d;
-  --text:#edf2f5; --muted:#8b9aa8;
-  --lime:#c6f36a; --cyan:#74d8d0;
-}
+:root{--bg:#090d12;--panel:#141c25;--line:#293642;--text:#edf2f5;--muted:#8b9aa8;--lime:#c6f36a;--cyan:#74d8d0;--red:#ff7777}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);
-font-family:-apple-system,BlinkMacSystemFont,sans-serif}
-main{max-width:760px;margin:auto;padding:20px}
-header{padding:20px 0;border-bottom:1px solid var(--line);
-display:flex;justify-content:space-between}
-.logo{font-weight:900;letter-spacing:3px}
-.logo span{color:var(--lime)}
-.status{font-size:10px;color:var(--lime)}
-h1{font-size:30px;margin:30px 0 8px}
-h1 span{color:var(--lime)}
-p,.hint{color:var(--muted);font-size:12px;line-height:1.8}
-nav{display:flex;gap:20px;border-bottom:1px solid var(--line)}
-nav button{background:none;border:0;color:var(--muted);
-padding:14px 5px;font-size:11px}
-nav button.active{color:var(--lime);border-bottom:2px solid var(--lime)}
-section{display:none;padding:24px 0}
-section.active{display:block}
-.panel,.stat,.sport{background:var(--panel);
-border:1px solid var(--line);border-radius:10px;padding:15px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.stat span{font-size:10px;color:var(--muted)}
-.stat strong{display:block;font-size:25px;margin-top:7px}
-.sports{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:15px 0}
-.sport{text-align:left;color:var(--text)}
-.sport h3{font-size:14px}
-.sport:first-child{border-top:2px solid var(--lime)}
-.sport:last-child{border-top:2px solid var(--cyan)}
-label{display:block;color:var(--muted);font-size:11px;margin:12px 0}
-input,select,textarea{width:100%;padding:11px;margin-top:6px;
-background:#0b1016;color:white;border:1px solid var(--line);
-border-radius:6px;font:13px inherit}
-textarea{line-height:1.8}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,select{font:inherit}
 button{cursor:pointer}
-.primary,.secondary{padding:12px;border-radius:6px;font-weight:bold}
-.primary{background:var(--lime);color:#10170b;border:0}
-.secondary{background:#202a33;color:white;border:1px solid var(--line)}
-.full{width:100%;margin-top:12px}
-.row{display:flex;justify-content:space-between;
-padding:11px 0;border-bottom:1px solid var(--line);font-size:12px}
-.row b{color:var(--lime)}
-.record{padding:12px 0;border-bottom:1px solid var(--line);font-size:12px}
-.record small{display:block;color:var(--muted);margin-top:5px}
+header{padding:22px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.brand{font-size:19px;font-weight:900;letter-spacing:3px}.brand span{color:var(--lime)}
+.version{font-size:11px;color:var(--muted)}
+nav{display:flex;border-bottom:1px solid var(--line);overflow:auto}
+nav button{flex:1;min-width:90px;padding:17px 8px;background:none;border:0;color:var(--muted);font-weight:700}
+nav button.active{color:var(--lime);border-bottom:3px solid var(--lime)}
+main{max-width:900px;margin:auto;padding:20px 15px 70px}
+h1{font-size:27px;margin:8px 0 5px}h2{font-size:20px;margin:0 0 16px}h3{font-size:15px;margin:0 0 12px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:24px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:17px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:14px}
+.stat small{display:block;color:var(--muted);font-size:11px}.stat strong{font-size:25px;display:block;margin-top:7px}
+label{display:block;color:var(--muted);font-size:12px;margin:11px 0 6px}
+input,select{width:100%;background:#0b1118;color:var(--text);border:1px solid #354452;border-radius:9px;padding:12px;min-width:0}
+input:focus,select:focus{outline:1px solid var(--lime);border-color:var(--lime)}
+button.primary{background:var(--lime);color:#10170a;border:0;border-radius:10px;padding:13px 18px;font-weight:900}
+button.secondary{background:#202c38;color:var(--text);border:1px solid #3b4b59;border-radius:9px;padding:11px 14px}
+button.danger{background:#351e25;color:#ffaaaa;border:1px solid #71404a;border-radius:9px;padding:10px}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+.hidden{display:none!important}
+.sport{display:flex;gap:8px;margin-bottom:17px}
+.sport button{flex:1;padding:13px;background:#18222c;color:var(--muted);border:1px solid var(--line);border-radius:10px;font-weight:800}
+.sport button.active.horse{border-color:var(--lime);color:var(--lime)}
+.sport button.active.keirin{border-color:var(--cyan);color:var(--cyan)}
+.competitor{border:1px solid var(--line);border-radius:12px;padding:13px;margin:12px 0;background:#101720}
+.competitor-head{display:flex;justify-content:space-between;align-items:center;font-weight:800}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.result-row{display:grid;grid-template-columns:42px 1fr auto;gap:10px;align-items:center;padding:13px 3px;border-bottom:1px solid var(--line)}
+.rank{font-size:19px;font-weight:900;color:var(--lime)}
+.result-row:nth-child(2) .rank{color:#d6e2ed}.result-row:nth-child(3) .rank{color:#d4a878}
+.muted{color:var(--muted);font-size:12px}
+.bar{height:7px;background:#273440;border-radius:10px;overflow:hidden;margin-top:7px}
+.bar i{display:block;height:100%;background:var(--lime);border-radius:10px}
+.tag{display:inline-block;padding:4px 8px;border-radius:6px;background:#26342a;color:var(--lime);font-size:11px}
+.record{padding:14px 0;border-bottom:1px solid var(--line)}
+.record strong{display:block;margin-bottom:5px}
+footer{text-align:center;color:#647381;font-size:11px;padding:25px}
+.notice{font-size:12px;color:var(--muted);line-height:1.7}
+@media(max-width:520px){.grid{grid-template-columns:1fr}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding-left:12px;padding-right:12px}}
 </style>
 </head>
 <body>
-<main>
 <header>
-<div class="logo">AXIS <span>SYSTEM</span></div>
-<div class="status">● ONLINE</div>
+ <div class="brand">AXIS <span>SYSTEM</span></div>
+ <div class="version">PREDICTION ENGINE / v1.0</div>
 </header>
-
-<h1>分析を、<span>検証可能</span>に。</h1>
-<p>HORSE × KEIRIN / Prediction & Validation</p>
-
 <nav>
-<button class="active" onclick="tab('home',this)">OVERVIEW</button>
-<button onclick="tab('analysis',this)">ANALYSIS</button>
-<button onclick="tab('records',this)">RECORDS</button>
+ <button class="active" data-tab="home">OVERVIEW</button>
+ <button data-tab="analysis">ANALYSIS</button>
+ <button data-tab="records">RECORDS</button>
+ <button data-tab="settings">DATA</button>
 </nav>
-
-<section id="home" class="active">
-<h2>Dashboard</h2>
-<div class="stats">
-<div class="stat"><span>保存レース</span><strong id="nr">0</strong></div>
-<div class="stat"><span>予測記録</span><strong id="np">0</strong></div>
-<div class="stat"><span>検証済み</span><strong id="nd">0</strong></div>
-</div>
-<div class="sports">
-<button class="sport" onclick="setSport('horse')">
-<small>JRA</small><h3>AXIS HORSE</h3>
-<small>競馬分析</small>
-</button>
-<button class="sport" onclick="setSport('keirin')">
-<small>KEIRIN</small><h3>AXIS KEIRIN</h3>
-<small>競輪分析</small>
-</button>
-</div>
-<div class="panel">
-<h3>最近の記録</h3><div id="recent" class="hint">記録なし</div>
-</div>
+<main>
+<section id="home">
+ <h1>分析を、検証可能に。</h1>
+ <div class="sub">HORSE × KEIRIN / Prediction & Validation</div>
+ <div class="stats">
+  <div class="stat"><small>保存レース</small><strong id="statRaces">0</strong></div>
+  <div class="stat"><small>予測記録</small><strong id="statPred">0</strong></div>
+  <div class="stat"><small>検証済み</small><strong id="statDone">0</strong></div>
+ </div>
+ <div class="grid" style="margin-top:16px">
+  <div class="panel"><span class="tag">JRA</span><h2 style="margin-top:14px">AXIS HORSE</h2><p class="muted">競馬分析エンジン</p><button class="primary" onclick="openAnalysis('horse')">競馬を分析</button></div>
+  <div class="panel"><span class="tag" style="background:#173332;color:var(--cyan)">KEIRIN</span><h2 style="margin-top:14px">AXIS KEIRIN</h2><p class="muted">競輪分析エンジン</p><button class="primary" style="background:var(--cyan)" onclick="openAnalysis('keirin')">競輪を分析</button></div>
+ </div>
+ <div class="panel"><h2>最近の記録</h2><div id="recent" class="muted">まだ記録がありません。</div></div>
+ <p class="notice">※予測は入力データに基づく参考値です。的中や利益を保証するものではありません。</p>
 </section>
 
-<section id="analysis">
-<h2>Race Analysis</h2>
-<div class="panel">
-<div class="grid">
-<label>開催日<input type="date" id="date"></label>
-<label>開催場<input id="venue" placeholder="中山・平塚"></label>
-<label>レース番号<input id="race" type="number" value="11"></label>
-<label>グレード<input id="grade" placeholder="G1 / F1"></label>
-</div>
-<label>競技</label>
-<div class="grid">
-<button class="secondary" id="horse" onclick="setSport('horse')">競馬</button>
-<button class="secondary" id="keirin" onclick="setSport('keirin')">競輪</button>
-</div>
-<label>出走データ</label>
-<textarea id="entries" rows="8"
-placeholder="名前,能力(0-100),調子(0-100),脚質&#10;馬A,90,85,先行&#10;馬B,85,80,差し&#10;馬C,80,75,追込"></textarea>
-<p id="format" class="hint">競馬：名前,能力,調子,脚質</p>
-<button class="primary full" onclick="calculate()">分析実行</button>
-</div>
-<div id="output" class="panel" style="display:none;margin-top:15px">
-<h3>Analysis Result</h3>
-<div id="result"></div>
-<button class="primary full" onclick="save()">予測を保存</button>
-</div>
+<section id="analysis" class="hidden">
+ <h1>RACE ANALYSIS</h1>
+ <div class="sub">レース情報と出走データを入力</div>
+ <div class="sport">
+  <button id="horseBtn" class="active horse" onclick="setSport('horse')">JRA / 競馬</button>
+  <button id="keirinBtn" onclick="setSport('keirin')">KEIRIN / 競輪</button>
+ </div>
+ <div class="panel">
+  <h2>レース情報</h2>
+  <div class="fields">
+   <div><label>開催日</label><input id="raceDate" type="date"></div>
+   <div><label>開催場</label><input id="venue" placeholder="例：中山・立川"></div>
+   <div><label>レース番号</label><input id="raceNo" placeholder="例：11R"></div>
+   <div><label>レース名・グレード</label><input id="raceName" placeholder="例：有馬記念 / G1"></div>
+  </div>
+ </div>
+ <div class="panel">
+  <h2>出走データ</h2>
+  <p class="notice">各項目を0〜100で入力。評価値は同じ基準で入力してください。</p>
+  <div id="competitors"></div>
+  <div class="actions">
+   <button class="secondary" onclick="addCompetitor()">＋ 出走者を追加</button>
+   <button class="secondary" onclick="removeCompetitor()">− 最後の出走者を削除</button>
+  </div>
+ </div>
+ <div class="actions">
+  <button class="primary" style="width:100%" onclick="runPrediction()">予測を実行</button>
+ </div>
+ <div id="prediction" class="panel hidden">
+  <h2>ANALYSIS RESULT</h2>
+  <div class="notice" id="resultInfo"></div>
+  <div id="ranking"></div>
+  <div class="actions"><button class="primary" onclick="savePrediction()">この予測を保存</button></div>
+ </div>
 </section>
 
-<section id="records">
-<h2>Validation Records</h2>
-<div id="list" class="panel">記録なし</div>
-<div class="panel" style="margin-top:15px">
-<h3>実際の結果</h3>
-<select id="target"></select>
-<div class="grid">
-<label>1着<input id="a1"></label>
-<label>2着<input id="a2"></label>
-<label>3着<input id="a3"></label>
-</div>
-<button class="primary full" onclick="registerResult()">結果を登録</button>
-<button class="secondary full" onclick="exportCSV()">CSV出力</button>
-</div>
+<section id="records" class="hidden">
+ <h1>RECORDS</h1>
+ <div class="sub">予測履歴と結果検証</div>
+ <div id="recordList" class="panel">記録はありません。</div>
 </section>
 
-<p class="hint">AXIS SYSTEM v0.2 / Prototype</p>
+<section id="settings" class="hidden">
+ <h1>DATA MANAGEMENT</h1>
+ <div class="sub">データのバックアップと復元</div>
+ <div class="panel">
+  <h2>データ管理</h2>
+  <p class="notice">データはこの端末のブラウザ内に保存されます。ブラウザのデータ削除や端末変更に備えて、定期的にバックアップしてください。</p>
+  <div class="actions">
+   <button class="primary" onclick="exportJSON()">JSONバックアップ</button>
+   <button class="secondary" onclick="document.getElementById('importFile').click()">バックアップを復元</button>
+   <input id="importFile" class="hidden" type="file" accept=".json,application/json" onchange="importJSON(event)">
+   <button class="secondary" onclick="exportCSV()">CSV出力</button>
+  </div>
+ </div>
+ <div class="panel">
+  <h2>検証指標</h2>
+  <p class="notice">1着的中率：予測1位と実際の1着が一致した割合。</p>
+  <p class="notice">3着以内包含率：予測上位3名のうち実際の3着以内に入った人数を、検証対象レース数で割った値ではなく、各レースの包含有無で評価します。</p>
+  <div id="validationSummary"></div>
+ </div>
+ <div class="panel">
+  <h2>注意事項</h2>
+  <p class="notice">現バージョンは手入力データによるスコアリングモデルです。公式データ・リアルタイムオッズ・過去成績の自動取得は行いません。表示する確率はモデル内の相対評価であり、実測校正済みの勝率ではありません。</p>
+ </div>
+</section>
 </main>
+<footer>AXIS SYSTEM v1.0 / LOCAL PROTOTYPE</footer>
 
 <script>
-const KEY="axis_system_v02";
-let records=JSON.parse(localStorage.getItem(KEY)||"[]");
-let sport="horse",pending=null;
+const STORE_KEY="axis_system_v1_records";
+let records=loadRecords();
+let sport="horse";
+let pending=null;
+let competitors=[];
 
-function tab(id,b){
-document.querySelectorAll("section").forEach(x=>x.classList.remove("active"));
-document.getElementById(id).classList.add("active");
-document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
-b.classList.add("active");
-if(id==="records")render();
+function loadRecords(){
+ try{return JSON.parse(localStorage.getItem(STORE_KEY)||"[]")}catch(e){return []}
 }
-
-function setSport(s){
-sport=s;
-document.getElementById("horse").style.borderColor=s==="horse"?"#c6f36a":"#29333d";
-document.getElementById("keirin").style.borderColor=s==="keirin"?"#74d8d0":"#29333d";
-document.getElementById("format").textContent=
-s==="horse"?"競馬：名前,能力,調子,脚質":
-"競輪：名前,能力,調子,脚質,ラインID,役割";
-document.getElementById("entries").placeholder=
-s==="horse"?
-"馬A,90,85,先行\n馬B,85,80,差し\n馬C,80,75,追込":
-"選手A,90,85,逃,A,front\n選手B,85,80,差,A,second\n選手C,80,75,追,B,front";
-document.getElementById("output").style.display="none";
+function persist(){localStorage.setItem(STORE_KEY,JSON.stringify(records))}
+function showTab(name){
+ document.querySelectorAll("main section").forEach(x=>x.classList.toggle("hidden",x.id!==name));
+ document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x.dataset.tab===name));
+ if(name==="home")renderHome();
+ if(name==="records")renderRecords();
+ if(name==="settings")renderValidation();
 }
-
-
-function calculate(){
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
+function openAnalysis(type){setSport(type);showTab("analysis")}
+function setSport(type){
+ sport=type;
+ document.getElementById("horseBtn").classList.toggle("active",type==="horse");
+ document.getElementById("keirinBtn").classList.toggle("active",type==="keirin");
+ document.getElementById("horseBtn").classList.toggle("horse",type==="horse");
+ document.getElementById("keirinBtn").classList.toggle("keirin",type==="keirin");
+ competitors=[];
+ const count=type==="horse"?8:7;
+ for(let i=0;i<count;i++)competitors.push(newCompetitor(i+1));
+ renderCompetitors();
+ document.getElementById("prediction").classList.add("hidden");
+}
+function newCompetitor(n){
+ return {number:n,name:"",ability:70,condition:70,extra1:70,extra2:70,extra3:70,line:""};
+}
+function renderCompetitors(){
+ const box=document.getElementById("competitors");
+ box.innerHTML=competitors.map((c,i)=>`
+ <div class="competitor">
+  <div class="competitor-head"><span>${sport==="horse"?"出走馬":"選手"} ${i+1}</span><span class="muted">No. ${i+1}</span></div>
+  <div class="fields">
+   <div><label>${sport==="horse"?"馬番":"車番"}</label><input type="number" min="1" max="18" value="${c.number}" onchange="updateCompetitor(${i},'number',this.value)"></div>
+   <div><label>${sport==="horse"?"馬名":"選手名"}</label><input value="${escapeHTML(c.name)}" placeholder="名前" onchange="updateCompetitor(${i},'name',this.value)"></div>
+   <div><label>基礎能力 0〜100</label><input type="number" min="0" max="100" value="${c.ability}" onchange="updateCompetitor(${i},'ability',this.value)"></div>
+   <div><label>調子 0〜100</label><input type="number" min="0" max="100" value="${c.condition}" onchange="updateCompetitor(${i},'condition',this.value)"></div>
+   <div><label>${sport==="horse"?"騎手評価":"戦術・位置取り"} 0〜100</label><input type="number" min="0" max="100" value="${c.extra1}" onchange="updateCompetitor(${i},'extra1',this.value)"></div>
+   <div><label>${sport==="horse"?"コース適性":"ライン評価"} 0〜100</label><input type="number" min="0" max="100" value="${c.extra2}" onchange="updateCompetitor(${i},'extra2',this.value)"></div>
+   <div><label>${sport==="horse"?"枠・展開評価":"機動力・脚質"} 0〜100</label><input type="number" min="0" max="100" value="${c.extra3}" onchange="updateCompetitor(${i},'extra3',this.value)"></div>
+   ${sport==="keirin"?`<div><label>ライン情報</label><input value="${escapeHTML(c.line)}" placeholder="例：1-2-5" onchange="updateCompetitor(${i},'line',this.value)"></div>`:""}
+  </div>
+ </div>`).join("");
+}
+function escapeHTML(s){
+ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function updateCompetitor(i,key,value){
+ if(!competitors[i])return;
+ competitors[i][key]=["name","line"].includes(key)?value:Number(value);
+}
+function addCompetitor(){
+ if(competitors.length>=18)return alert("最大18名までです");
+ competitors.push(newCompetitor(competitors.length+1));renderCompetitors();
+}
+function removeCompetitor(){
+ if(competitors.length<3)return alert("最低2名必要です");
+ competitors.pop();renderCompetitors();
+}
+function scoreCompetitor(c){
+ if(sport==="horse"){
+  return c.ability*.45+c.condition*.20+c.extra1*.15+c.extra2*.10+c.extra3*.10;
+ }
+ return c.ability*.40+c.condition*.20+c.extra1*.15+c.extra2*.15+c.extra3*.10;
+}
+function calculatePrediction(list){
+ const scored=list.map(c=>({...c,score:scoreCompetitor(c)}));
+ const max=Math.max(...scored.map(x=>x.score));
+ const weights=scored.map(x=>Math.exp((x.score-max)/12));
+ const total=weights.reduce((a,b)=>a+b,0);
+ scored.forEach((x,i)=>x.winProbability=weights[i]/total*100);
+ scored.sort((a,b)=>b.score-a.score);
+ return scored;
+}
+function runPrediction(){
+ const date=document.getElementById("raceDate").value;
+ const venue=document.getElementById("venue").value.trim();
+ const raceNo=document.getElementById("raceNo").value.trim();
+ if(!venue||!raceNo)return alert("開催場とレース番号を入力してください");
+ if(competitors.length<2)return alert("出走者を2名以上入力してください");
+ if(competitors.some(c=>!c.name.trim()))return alert("全員の名前を入力してください");
+ for(const c of competitors){
+  for(const k of ["ability","condition","extra1","extra2","extra3"]){
+   if(!Number.isFinite(Number(c[k]))||c[k]<0||c[k]>100)return alert("評価値は0〜100で入力してください");
+  }
+ }
+ const ranked=calculatePrediction(competitors);
+ pending={
+  id:Date.now().toString(),
+  sport,date,venue,raceNo,
+  raceName:document.getElementById("raceName").value.trim(),
+  competitors:JSON.parse(JSON.stringify(competitors)),
+  ranked,actual:[],createdAt:new Date().toISOString()
+ };
+ document.getElementById("resultInfo").textContent=
+  `${sport==="horse"?"JRA 競馬":"競輪"} / ${date||"日付未設定"} / ${venue} ${raceNo} / ${ranked.length}名`;
+ document.getElementById("ranking").innerHTML=ranked.map((x,i)=>`
+  <div class="result-row">
+   <div class="rank">${i+1}</div>
+   <div><strong>${escapeHTML(x.number)}番 ${escapeHTML(x.name)}</strong>
+    <div class="bar"><i style="width:${Math.max(0,Math.min(100,x.winProbability))}%"></i></div>
+    <small class="muted">スコア ${x.score.toFixed(1)}</small>
+   </div>
+   <strong>${x.winProbability.toFixed(1)}%</strong>
+  </div>`).join("");
+ document.getElementById("prediction").classList.remove("hidden");
+}
+function savePrediction(){
+ if(!pending)return;
+ if(records.some(r=>r.id===pending.id))return alert("この予測は保存済みです");
+ records.unshift(pending);
+ persist();pending=null;
+ document.getElementById("prediction").classList.add("hidden");
+ alert("予測を保存しました");
+ renderHome();
+}
+function renderHome(){
+ document.getElementById("statRaces").textContent=records.length;
+ document.getElementById("statPred").textContent=records.length;
+ document.getElementById("statDone").textContent=records.filter(r=>r.actual?.length).length;
+ const recent=records.slice(0,3);
+ document.getElementById("recent").innerHTML=recent.length?recent.map(r=>`
+  <div class="record"><strong>${r.sport==="horse"?"HORSE":"KEIRIN"} ${escapeHTML(r.raceNo)} / ${escapeHTML(r.venue)}</strong>
+  <span class="muted">${escapeHTML(r.date||"日付未設定")} / ${r.actual?.length?"検証済み":"未検証"}</span></div>`).join(""):"まだ記録がありません。";
+}
+function renderRecords(){
+ const box=document.getElementById("recordList");
+ if(!records.length){box.textContent="記録はありません。";return}
+ box.innerHTML=records.map(r=>`
+ <div class="record">
+  <strong>${r.sport==="horse"?"HORSE":"KEIRIN"} / ${escapeHTML(r.venue)} ${escapeHTML(r.raceNo)}</strong>
+  <div class="muted">${escapeHTML(r.date||"日付未設定")} ・ ${escapeHTML(r.raceName||"レース名なし")}</div>
+  <p>予測1位：${escapeHTML(r.ranked[0]?.name||"")} (${r.ranked[0]?.winProbability?.toFixed(1)||"0"}%)</p>
+  <p class="muted">${r.actual?.length?"結果登録済み":"結果未登録"}</p>
+  <div class="actions">
+   ${r.actual?.length?"":`<button class="secondary" onclick="registerResult('${r.id}')">結果を登録</button>`}
+   <button class="secondary" onclick="showRecord('${r.id}')">詳細</button>
+   <button class="danger" onclick="deleteRecord('${r.id}')">削除</button>
+  </div>
+  <div id="detail-${r.id}" class="hidden"></div>
+ </div>`).join("");
+}
+function registerResult(id){
+ const r=records.find(x=>x.id===id);if(!r)return;
+ const max=r.competitors.length;
+ const promptText=`実際の着順を入力してください。\n${r.sport==="horse"?"馬番":"車番"}を1着,2着,3着の順に入力。\n例：3,5,1`;
+ const answer=prompt(promptText);
+ if(answer===null)return;
+ const nums=answer.split(/[,、\s]+/).map(Number).filter(Number.isFinite);
+ if(nums.length<3||new Set(nums.slice(0,3)).size!==3)return alert("異なる番号を3つ入力してください");
+ const valid=r.competitors.map(c=>Number(c.number));
+ if(nums.slice(0,3).some(n=>!valid.includes(n)))return alert("出走データにない番号が含まれています");
+ r.actual=nums.slice(0,3);r.verifiedAt=new Date().toISOString();
+ persist();renderRecords();renderHome();
+}
+function showRecord(id){
+ const r=records.find(x=>x.id===id);if(!r)return;
+ const el=document.getElementById("detail-"+id);
+ el.classList.toggle("hidden");
+ if(el.classList.contains("hidden"))return;
+ const predicted=r.ranked.slice(0,3).map(x=>Number(x.number));
+ const hit=r.actual?.length?predicted[0]===r.actual[0]:null;
+ const top3hit=r.actual?.length?predicted.some(n=>r.actual.includes(n)):null;
+ el.innerHTML=`<div class="panel"><h3>予測上位3名</h3>
+ ${r.ranked.slice(0,3).map((x,i)=>`${i+1}位：${escapeHTML(x.number)}番 ${escapeHTML(x.name)} (${x.winProbability.toFixed(1)}%)`).join("<br>")}
+ <hr style="border-color:var(--line);margin:14px 0">
+ ${r.actual?.length?`実際の着順：${r.actual.join(" → ")}<br>1着的中：${hit?"的中":"不的中"}<br>上位3名に3着以内が含まれる：${top3hit?"あり":"なし"}`:"結果未登録"}
+ </div>`;
+}
+function deleteRecord(id){
+ if(!confirm("この記録を削除しますか？"))return;
+ records=records.filter(r=>r.id!==id);persist();renderRecords();renderHome();
+}
+function renderValidation(){
+ const done=records.filter(r=>r.actual?.length);
+ const exact=done.filter(r=>Number(r.ranked[0]?.number)===Number(r.actual[0])).length;
+ const top3=done.filter(r=>r.ranked.slice(0,3).some(x=>r.actual.includes(Number(x.number)))).length;
+ document.getElementById("validationSummary").innerHTML=`
+ <div class="stats">
+  <div class="stat"><small>検証レース</small><strong>${done.length}</strong></div>
+  <div class="stat"><small>1着的中率</small><strong>${done.length?(exact/done.length*100).toFixed(1):"0"}%</strong></div>
+  <div class="stat"><small>上位3名包含率</small><strong>${done.length?(top3/done.length*100).toFixed(1):"0"}%</strong></div>
+ </div>`;
+}
+function downloadFile(name,content,type){
+ const blob=new Blob([content],{type});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");a.href=url;a.download=name;a.click();
+ URL.revokeObjectURL(url);
+}
+function exportJSON(){
+ downloadFile("axis-system-backup.json",JSON.stringify(records,null,2),"application/json");
+}
+function importJSON(event){
+ const file=event.target.files?.[0];if(!file)return;
+ const reader=new FileReader();
+ reader.onload=()=>{
   try{
-    const rows=document.getElementById("entries").value
-      .split("\n").filter(x=>x.trim()).map((line,i)=>{
-        let p=line.split(",").map(x=>x.trim());
-        let ability=Number(p[1]),form=Number(p[2]);
-
-        if(!p[0]||!Number.isFinite(ability)||!Number.isFinite(form)||
-          ability<0||ability>100||form<0||form>100){
-          throw Error((i+1)+"行目の能力・調子を確認してください");
-        }
-
-        const optional=p.slice(4,8).map(v=>v===""||v===undefined?50:Number(v));
-        if(optional.some(v=>!Number.isFinite(v)||v<0||v>100)){
-          throw Error((i+1)+"行目の適性評価は0〜100で入力してください");
-        }
-
-        return {
-          name:p[0],ability,form,style:p[3]||"未入力",
-          line:p[4]||"",number:i+1,
-          distanceFit:optional[0],
-          surfaceFit:optional[1],
-          gateFit:optional[2],
-          recentFit:optional[3]
-        };
-      });
-
-    if(rows.length<3)throw Error("3人以上のデータが必要です");
-
-    let ranked=rows.map(x=>{
-      let score;
-
-      if(sport==="horse"){
-        score=
-          x.ability*.30+
-          x.form*.20+
-          x.distanceFit*.15+
-          x.surfaceFit*.10+
-          x.gateFit*.05+
-          x.recentFit*.20;
-      }else{
-        let lineBonus=0;
-        if(x.line){
-          let mates=rows.filter(y=>y!==x&&y.line===x.line);
-          if(mates.length){
-            lineBonus=mates.reduce((s,y)=>s+y.ability,0)/mates.length*.12;
-          }
-        }
-        score=x.ability*.65+x.form*.35+lineBonus;
-      }
-
-      return {...x,score};
-    }).sort((a,b)=>b.score-a.score);
-
-    if(sport==="horse"){
-      const max=ranked[0].score;
-      const weights=ranked.map(x=>Math.exp((x.score-max)/10));
-      const total=weights.reduce((a,b)=>a+b,0);
-
-      ranked=ranked.map((x,i)=>({
-        ...x,
-        winProb:weights[i]/total*100
-      }));
-    }
-
-    pending={
-      id:Date.now(),sport,
-      date:document.getElementById("date").value,
-      venue:document.getElementById("venue").value,
-      race:document.getElementById("race").value,
-      ranked:ranked.map(x=>({
-        name:x.name,number:x.number,
-        score:x.score,
-        winProb:x.winProb??null
-      }))
-    };
-
-    const safe=s=>String(s).replace(/[&<>"']/g,c=>({
-      "&":"&amp;","<":"&lt;",">":"&gt;",
-      '"':"&quot;","'":"&#39;"
-    }[c]));
-
-    document.getElementById("result").innerHTML=
-      (sport==="horse"
-        ?'<p>参考勝率（入力値から算出・未校正）</p>'
-        :'')
-      +ranked.map((x,i)=>
-        `<div class="row">
-          <span>${i+1}位 ${safe(x.name)} (#${x.number})</span>
-          <b>${x.score.toFixed(1)}
-          ${sport==="horse"?" / "+x.winProb.toFixed(1)+"%":""}</b>
-        </div>`
-      ).join("");
-
-    document.getElementById("output").style.display="block";
-  }catch(e){
-    alert(e.message);
-  }
+   const data=JSON.parse(reader.result);
+   if(!Array.isArray(data))throw new Error();
+   if(!confirm("現在の記録を置き換えて復元しますか？"))return;
+   records=data;persist();renderHome();alert("復元しました");
+  }catch(e){alert("バックアップファイルを読み込めませんでした")}
+ };
+ reader.readAsText(file);event.target.value="";
 }
-
-function save(){
-if(!pending)return;
-records.unshift(pending);
-localStorage.setItem(KEY,JSON.stringify(records));
-pending=null;render();alert("保存しました");
-}
-
-function render(){
-document.getElementById("nr").textContent=records.length;
-document.getElementById("np").textContent=records.length;
-document.getElementById("nd").textContent=records.filter(x=>x.actual).length;
-let html=records.map(r=>
-`<div class="record"><b>${r.sport.toUpperCase()} ${r.venue||""} ${r.race}R</b><small>${r.date||""} / ${r.actual?"検証済み":"未検証"}</small></div>`
-).join("");
-document.getElementById("recent").innerHTML=html||"記録なし";
-document.getElementById("list").innerHTML=html||"記録なし";
-document.getElementById("target").innerHTML=
-'<option value="">対象レースを選択</option>'+
-records.map(r=>`<option value="${r.id}">${r.sport} ${r.venue} ${r.race}R</option>`).join("");
-}
-
-function registerResult(){
-let r=records.find(x=>x.id==document.getElementById("target").value);
-let actual=["a1","a2","a3"].map(x=>document.getElementById(x).value.trim());
-if(!r)return alert("レースを選択してください");
-if(actual.some(x=>!x))return alert("着順を入力してください");
-r.actual=actual;
-localStorage.setItem(KEY,JSON.stringify(records));
-render();alert("結果を保存しました");
-}
-
 function exportCSV(){
-let rows=[["競技","開催日","開催場","レース","予測","実際"],
-...records.map(r=>[r.sport,r.date,r.venue,r.race,
-r.ranked.slice(0,3).map(x=>x.number).join("-"),
-(r.actual||[]).join("-")])];
-let csv="\uFEFF"+rows.map(r=>r.map(x=>'"'+String(x??"").replace(/"/g,'""')+'"').join(",")).join("\n");
-let a=document.createElement("a");
-a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
-a.download="axis_validation.csv";a.click();
+ const rows=[["競技","日付","開催場","レース番号","レース名","予測順位","番号","名前","スコア","参考勝率","実際の着順"]];
+ records.forEach(r=>r.ranked.forEach((x,i)=>rows.push([
+  r.sport,r.date,r.venue,r.raceNo,r.raceName,i+1,x.number,x.name,x.score.toFixed(1),x.winProbability.toFixed(2),r.actual?.join("-")||""
+ ])));
+ const csv="\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\n");
+ downloadFile("axis-system-records.csv",csv,"text/csv;charset=utf-8");
 }
-
-document.getElementById("date").value=new Date().toISOString().slice(0,10);
-render();
-
-/* AXIS HORSE ENGINE v0.3 */
-function axisHorseEngine(horses, conditions={}){
-  if(!Array.isArray(horses)||horses.length<2){
-    throw new Error("2頭以上の馬データが必要です");
-  }
-
-  const clamp=n=>Math.max(0,Math.min(100,Number(n)||0));
-
-  const evaluated=horses.map((h,i)=>{
-    const ability=clamp(h.ability);
-    const form=clamp(h.form);
-    const distance=clamp(h.distanceFit??50);
-    const surface=clamp(h.surfaceFit??50);
-    const style=clamp(h.styleFit??50);
-    const recent=clamp(h.recentFit??50);
-
-    const score=
-      ability*.30+
-      form*.20+
-      distance*.15+
-      surface*.10+
-      style*.05+
-      recent*.20;
-
-    return {
-      name:String(h.name||`馬${i+1}`),
-      score:Number(score.toFixed(2))
-    };
-  });
-
-  const max=Math.max(...evaluated.map(x=>x.score));
-  const weights=evaluated.map(x=>Math.exp((x.score-max)/10));
-  const total=weights.reduce((a,b)=>a+b,0);
-
-  return evaluated.map((h,i)=>({
-    ...h,
-    winProbability:Number((weights[i]/total*100).toFixed(2))
-  })).sort((a,b)=>b.score-a.score);
-}
-
-/* AXIS VALIDATION ENGINE v0.4 */
-function axisValidate(records){
-  const valid=records.filter(r=>
-    Array.isArray(r.ranked)&&
-    Array.isArray(r.actual)&&
-    r.actual.length>0
-  );
-
-  if(!valid.length){
-    return {
-      races:0,
-      exactFirst:0,
-      top3:0,
-      accuracy:0
-    };
-  }
-
-  let exactFirst=0;
-  let top3=0;
-  let total=0;
-
-  valid.forEach(r=>{
-    const predicted=r.ranked
-      .slice()
-      .sort((a,b)=>a.score-b.score)
-      .reverse()
-      .map(x=>x.number);
-
-    const actual=r.actual.map(Number);
-
-    if(predicted[0]===actual[0]) exactFirst++;
-
-    if(predicted.slice(0,3).some(n=>
-      actual.slice(0,3).includes(n)
-    )) top3++;
-
-    total++;
-  });
-
-  return {
-    races:total,
-    exactFirst,
-    top3,
-    accuracy:Number((exactFirst/total*100).toFixed(1)),
-    top3Rate:Number((top3/total*100).toFixed(1))
-  };
-  }
-}
+document.getElementById("raceDate").value=new Date().toISOString().slice(0,10);
+setSport("horse");renderHome();
 </script>
 </body>
 </html>
