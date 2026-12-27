@@ -314,6 +314,46 @@ a.download="axis_validation.csv";a.click();
 
 document.getElementById("date").value=new Date().toISOString().slice(0,10);
 render();
+
+/* AXIS HORSE ENGINE v0.3 */
+function axisHorseEngine(horses, conditions={}){
+  if(!Array.isArray(horses)||horses.length<2){
+    throw new Error("2頭以上の馬データが必要です");
+  }
+
+  const clamp=n=>Math.max(0,Math.min(100,Number(n)||0));
+
+  const evaluated=horses.map((h,i)=>{
+    const ability=clamp(h.ability);
+    const form=clamp(h.form);
+    const distance=clamp(h.distanceFit??50);
+    const surface=clamp(h.surfaceFit??50);
+    const style=clamp(h.styleFit??50);
+    const recent=clamp(h.recentFit??50);
+
+    const score=
+      ability*.30+
+      form*.20+
+      distance*.15+
+      surface*.10+
+      style*.05+
+      recent*.20;
+
+    return {
+      name:String(h.name||`馬${i+1}`),
+      score:Number(score.toFixed(2))
+    };
+  });
+
+  const max=Math.max(...evaluated.map(x=>x.score));
+  const weights=evaluated.map(x=>Math.exp((x.score-max)/10));
+  const total=weights.reduce((a,b)=>a+b,0);
+
+  return evaluated.map((h,i)=>({
+    ...h,
+    winProbability:Number((weights[i]/total*100).toFixed(2))
+  })).sort((a,b)=>b.score-a.score);
+}
 </script>
 </body>
 </html>
