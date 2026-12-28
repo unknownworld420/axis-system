@@ -87,6 +87,12 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
  <div class="sub">JRA / 出馬表・評価・オッズを入力</div>
  <div class="sport"><button id="horseBtn" class="active horse" onclick="setSport('horse')">JRA / 競馬</button></div>
  <div class="panel">
+  <h2>データ更新状況</h2>
+  <div id="dataFreshness" class="notice">出馬表・オッズは未取込です。自動取得元は未接続。</div>
+  <div class="actions"><button class="secondary" onclick="openOfficialRaceInfo()">JRA公式情報を確認</button><button class="secondary" onclick="refreshDataStatus()">更新状況を再確認</button></div>
+  <p class="notice">現在は公式サイトへの確認リンクと取込時刻の管理です。JRAサイトからの自動取得は未実装です。</p>
+ </div>
+ <div class="panel">
   <h2>レース情報</h2>
   <div class="fields">
 <div><label>開催日（カレンダー）</label><input id="raceDate" type="date"></div>
@@ -184,6 +190,14 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
 
 <script>
 const STORE_KEY="axis_system_v1_records";
+const DATA_META_KEY="axis_data_meta_v1";
+let dataMeta=loadDataMeta(),pendingDataSnapshot=null;
+function loadDataMeta(){try{return JSON.parse(localStorage.getItem(DATA_META_KEY)||"{}")}catch(e){return {}}}
+function saveDataMeta(){localStorage.setItem(DATA_META_KEY,JSON.stringify(dataMeta))}
+function markDataImported(kind){dataMeta[kind]={updatedAt:new Date().toISOString(),source:"ユーザー取込"};saveDataMeta();refreshDataStatus()}
+function refreshDataStatus(){const el=document.getElementById("dataFreshness");if(!el)return;el.innerHTML=[["出馬表",dataMeta.racecard],["オッズ",dataMeta.odds]].map(([n,x])=>{if(!x)return `<div>${n}：未取込</div>`;const age=(Date.now()-Date.parse(x.updatedAt))/3600000;return `<div>${n}：<strong>${age>24?"古い可能性あり":"取込済み"}</strong> / ${new Date(x.updatedAt).toLocaleString("ja-JP")} / ${escapeHTML(x.source||"")}</div>`}).join("")}
+function openOfficialRaceInfo(){window.open("https://www.jra.go.jp/","_blank","noopener")}
+document.addEventListener("DOMContentLoaded",refreshDataStatus);
 let records=loadRecords();
 let sport="horse";
 let pending=null;
@@ -283,7 +297,7 @@ function runPrediction(){
  }
  const oddsInvalid=competitors.some(c=>String(c.winOdds??"").trim()!==""&&(!Number.isFinite(Number(c.winOdds))||Number(c.winOdds)<1));
  if(oddsInvalid)return alert("単勝オッズは1.0以上の数値で入力してください");
- const ranked=calculatePrediction(competitors);
+ const ranked=calculatePrediction(competitors);pendingDataSnapshot={capturedAt:new Date().toISOString(),racecard:dataMeta.racecard||null,odds:dataMeta.odds||null};
  comboOdds={};
  pending={
   id:Date.now().toString(),sport:"horse",date,venue,raceNo,
@@ -292,7 +306,7 @@ function runPrediction(){
   surface:document.getElementById("surface").value,
   trackCondition:document.getElementById("trackCondition").value,
   budget:Math.max(0,Number(document.getElementById("betBudget").value)||0),
-  competitors:JSON.parse(JSON.stringify(competitors)),ranked,actual:[],createdAt:new Date().toISOString()
+  competitors:JSON.parse(JSON.stringify(competitors)),ranked,dataSnapshot:pendingDataSnapshot,actual:[],createdAt:new Date().toISOString()
  };
  document.getElementById("resultInfo").textContent=
   `JRA / ${date||"日付未設定"} / ${venue} ${raceNo} / ${pending.distance?pending.distance+"m":"距離未設定"} / ${pending.surface||"芝ダ未設定"} / 馬場${pending.trackCondition||"未設定"} / ${ranked.length}頭`;
@@ -406,7 +420,7 @@ async function runRacecardOCR(){
   const result=await Tesseract.recognize(selectedRacecardImage,"jpn+eng",{
    logger:m=>{if(m.status==="recognizing text")status.textContent="文字を読み取り中... "+Math.round((m.progress||0)*100)+"%";}
   });
-  out.value=result.data.text||"";
+  out.value=result.data.text||"";if(out.value.trim())markDataImported("racecard");
   const confidence=Math.round(result.data.confidence||0);
   status.textContent="読み取り完了（OCR信頼度の目安："+confidence+"%）。馬番・馬名・騎手・オッズの誤認識がないか確認し、「抽出結果を出走表入力欄へ」を押してください。";
   if(!out.value.trim())status.textContent="文字を認識できませんでした。解像度の高い画像、または明るく鮮明な画像を試してください。";
@@ -498,7 +512,7 @@ function parseBulkInput(){
   seen.add(number);
  }
  if(parsed.length<2){status.textContent="2名以上を読み取れませんでした。番号と名前が同じ行にある形式で貼り付けてください。例：1 馬名A / 2 馬名B";return;}
- competitors=parsed.sort((x,y)=>x.number-y.number);
+ competitors=parsed.sort((x,y)=>x.number-y.number);markDataImported("racecard");
  renderCompetitors();
  document.getElementById("prediction").classList.add("hidden");
  status.textContent=parsed.length+(isHorse?"頭":"名")+"を読み取りました。能力・調子などの70点は仮の初期値です。実データがない項目は必ず修正してください。";
