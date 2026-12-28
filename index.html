@@ -541,6 +541,53 @@ async function generateJRAFeatures(){
   await refreshJRAFeatureSummary();
  }catch(e){status.textContent="生成失敗："+e.message}
 }
+function jraBacktestScore(f){
+ const sm=(wins,starts,prior)=>((Number(wins)||0)+prior*10)/((Number(starts)||0)+10);
+ const h=sm(f.horseWins,f.horseStarts,0.08);
+ const ht=sm(f.horseTop3,f.horseStarts,0.30);
+ const j=sm(f.jockeyWins,f.jockeyStarts,0.08);
+ const hc=sm(f.horseCourseWins,f.horseCourseStarts,0.08);
+ const hd=sm(f.horseDistanceWins,f.horseDistanceStarts,0.08);
+ return h*0.40+ht*0.20+j*0.15+hc*0.15+hd*0.10;
+}
+async function runJRAResultsBacktest(){
+ const status=document.getElementById("jraBacktestStatus"),out=document.getElementById("jraBacktestResults");
+ try{
+  status.textContent="JRA実績・特徴量データを読み込んでいます…";out.innerHTML="";
+  const pair=await Promise.all([axisGetAll("results","jra-results"),axisGetAll("features","jra-features")]);
+  const results=pair[0],features=pair[1];
+  if(!results.length){status.textContent="JRA実績DBが空です。CSVを先に取り込んでください。";return;}
+  if(!features.length){status.textContent="時系列特徴量がありません。先に特徴量生成を完了してください。";return;}
+  const featureMap=new Map(features.map(f=>[f.resultKey,f]));
+  const groups=new Map();let matched=0,missing=0;
+  for(const r of results){
+   const f=featureMap.get(r.resultKey);if(!f){missing++;continue;}
+   let g=groups.get(r.raceKey);if(!g){g={date:r.date,rows:[]};groups.set(r.raceKey,g);}
+   g.rows.push({r,f});matched++;
+  }
+  const races=[...groups.values()].filter(g=>g.rows.length>=2&&g.rows.some(x=>Number(x.r.finish)===1)).sort((a,b)=>a.date.localeCompare(b.date));
+  if(races.length<20){status.textContent="照合できた有効レースが不足しています："+races.length+"レース。特徴量生成状態を確認してください。";return;}
+  const cut=Math.floor(races.length*0.8),test=races.slice(cut);
+  let first=0,winnerTop3=0,top3Overlap=0,randomExpected=0;
+  const details=[];
+  for(const race of test){
+   const ranked=[...race.rows].sort((a,b)=>jraBacktestScore(b.f)-jraBacktestScore(a.f));
+   const actual=[...race.rows].sort((a,b)=>Number(a.r.finish)-Number(b.r.finish));
+   const predicted=ranked.slice(0,3);
+   if(Number(ranked[0].r.finish)===1)first++;
+   if(predicted.some(x=>Number(x.r.finish)===1))winnerTop3++;
+   top3Overlap+=predicted.filter(x=>Number(x.r.finish)<=3).length;
+   randomExpected+=1/race.rows.length;
+   if(details.length<10)details.push({date:race.date,field:race.rows.length,pick:ranked[0].r.horse,finish:Number(ranked[0].r.finish),winner:actual[0].r.horse});
+  }
+  const pct=x=>(x*100).toFixed(2)+"%";
+  out.innerHTML='<div class="stats"><div class="stat"><small>対象全レース</small><strong>'+races.length.toLocaleString()+'</strong></div><div class="stat"><small>未使用検証レース</small><strong>'+test.length.toLocaleString()+'</strong></div><div class="stat"><small>照合出走馬</small><strong>'+matched.toLocaleString()+'</strong></div></div>'+
+   '<p class="notice">検証期間：'+test[0].date+' ～ '+test[test.length-1].date+'。特徴量のない出走記録：'+missing.toLocaleString()+'件。</p>'+
+   '<table><tr><th>指標</th><th>結果</th></tr><tr><td>予測1位の1着的中率</td><td>'+pct(first/test.length)+'</td></tr><tr><td>予測上位3頭に実際の1着を含む率</td><td>'+pct(winnerTop3/test.length)+'</td></tr><tr><td>予測上位3頭の平均3着以内数</td><td>'+(top3Overlap/test.length).toFixed(3)+' / 3</td></tr><tr><td>ランダム1頭選択の理論基準</td><td>'+pct(randomExpected/test.length)+'</td></tr></table>'+
+   '<h3>検証レース例（最大10件）</h3><table><tr><th>日付</th><th>頭数</th><th>予測1位</th><th>着順</th><th>実際の1着</th></tr>'+details.map(d=>'<tr><td>'+d.date+'</td><td>'+d.field+'</td><td>'+escapeHTML(d.pick)+'</td><td>'+d.finish+'着</td><td>'+escapeHTML(d.winner)+'</td></tr>').join("")+'</table>';
+  status.textContent="バックテスト完了。未使用期間の"+test.length.toLocaleString()+"レースを評価しました。";
+ }catch(e){status.textContent="バックテスト失敗："+e.message;}
+}
 async function refreshJRAFeatureSummary(){
  const el=document.getElementById("jraFeatureSummary");if(!el)return;
  try{
