@@ -185,7 +185,7 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
  <div class="panel">
   <h2>バックテスト</h2>
   <p class="notice">日付順に並べ、古い80%を調整用、新しい20%を未使用検証用として分割します。各レースの1着予測を比較します。入力評価値を使った検証であり、過去の出馬表から評価値を自動復元するものではありません。</p>
-  <div class="actions"><button class="primary" onclick="runLearningBacktest()">バックテストを実行</button><button class="secondary" onclick="exportLearningData()">学習データを出力</button><button class="secondary" onclick="clearLearningData()">学習データを削除</button></div>
+  <div class="actions"><button class="primary" onclick="runDatasetBacktest()">選択DBをバックテスト</button><button class="secondary" onclick="runLearningBacktest()">従来の学習データを検証</button><button class="secondary" onclick="exportLearningData()">学習データを出力</button><button class="secondary" onclick="clearLearningData()">学習データを削除</button></div>
   <div id="learningResults"></div>
  </div>
  <div class="panel">
@@ -380,6 +380,17 @@ async function refreshDatasetSummary(){
   const [jr,jf,nr,nf]=await Promise.all([axisGetAll("races","jra"),axisGetAll("files","jra"),axisGetAll("races","nar"),axisGetAll("files","nar")]);
   el.innerHTML="<b>JRA</b>：変換済み "+jr.length+"レース / 元ファイル "+jf.length+"件<br><b>地方競馬</b>：変換済み "+nr.length+"レース / 元ファイル "+nf.length+"件";
  }catch(e){el.textContent="データベース確認エラー："+escapeHTML(e.message)}
+}
+async function runDatasetBacktest(){
+ const dataset=document.getElementById("datasetTarget").value;
+ try{
+  const races=await axisGetAll("races",dataset);
+  if(!races.length){document.getElementById("datasetStatus").textContent="このデータセットにバックテスト可能な変換済みレースがありません。";return}
+  learningRaces=races.map(({dataset,raceKey,...r})=>r).sort((a,b)=>a.date.localeCompare(b.date));
+  refreshLearningStatus();
+  document.getElementById("datasetStatus").textContent=(dataset==="jra"?"JRA":"地方競馬")+"の変換済みデータ "+learningRaces.length+"レースをバックテスト対象にしました。";
+  runLearningBacktest();
+ }catch(e){document.getElementById("datasetStatus").textContent="バックテスト準備エラー："+e.message}
 }
 async function importDatasetFiles(){
  const input=document.getElementById("datasetFiles"),files=[...(input.files||[])],dataset=document.getElementById("datasetTarget").value,status=document.getElementById("datasetStatus");
