@@ -51,7 +51,7 @@ button.danger{background:#351e25;color:#ffaaaa;border:1px solid #71404a;border-r
 .record{padding:14px 0;border-bottom:1px solid var(--line)}
 .record strong{display:block;margin-bottom:5px}
 footer{text-align:center;color:#647381;font-size:11px;padding:25px}
-.notice{font-size:12px;color:var(--muted);line-height:1.7}.combo-section{margin-top:18px}.combo-table{width:100%;border-collapse:collapse;font-size:12px}.combo-table th,.combo-table td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.combo-table th{color:var(--muted)}.combo-table input{width:78px;padding:8px}.positive{color:var(--lime);font-weight:800}.negative{color:var(--red)}.plan-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.plan-summary .stat strong{font-size:18px}.overflow{overflow-x:auto}@media(max-width:520px){.combo-table{font-size:11px}.combo-table th,.combo-table td{padding:8px 4px}.combo-table input{width:65px}.plan-summary{grid-template-columns:1fr}}
+.notice{font-size:12px;color:var(--muted);line-height:1.7}.upload-preview{max-width:100%;max-height:360px;object-fit:contain;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:#080d12}.ocr-status{white-space:pre-wrap;margin-top:10px}.file-input{padding:10px}.ocr-result{width:100%;background:#0b1118;color:var(--text);border:1px solid #354452;border-radius:9px;padding:12px;margin-top:10px}.combo-section{margin-top:18px}.combo-table{width:100%;border-collapse:collapse;font-size:12px}.combo-table th,.combo-table td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.combo-table th{color:var(--muted)}.combo-table input{width:78px;padding:8px}.positive{color:var(--lime);font-weight:800}.negative{color:var(--red)}.plan-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.plan-summary .stat strong{font-size:18px}.overflow{overflow-x:auto}@media(max-width:520px){.combo-table{font-size:11px}.combo-table th,.combo-table td{padding:8px 4px}.combo-table input{width:65px}.plan-summary{grid-template-columns:1fr}}
 @media(max-width:520px){.grid{grid-template-columns:1fr}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding-left:12px;padding-right:12px}}
 </style>
 </head>
@@ -100,6 +100,18 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
   </div>
  </div>
 <div class="panel">
+  <h2>出馬表画像から読み取り</h2>
+  <p class="notice">JRA出馬表のスクリーンショット・写真を選択してOCRで文字を抽出します。読み取り結果は必ず目視確認してください。画像はこの画面内で処理し、AXISのサーバーには送信しません。</p>
+  <label>出馬表画像（PNG / JPG / WEBP）</label>
+  <input id="racecardImage" class="file-input" type="file" accept="image/png,image/jpeg,image/webp">
+  <img id="racecardPreview" class="upload-preview hidden" alt="出馬表プレビュー">
+  <div class="actions"><button class="secondary" id="ocrButton" onclick="runRacecardOCR()" disabled>画像を読み取る</button></div>
+  <div id="ocrStatus" class="notice ocr-status">画像を選択してください。</div>
+  <label>OCR抽出テキスト（修正可能）</label>
+  <textarea id="ocrText" rows="5" class="ocr-result" placeholder="画像を読み取ると抽出テキストが表示されます"></textarea>
+  <div class="actions"><button class="secondary" onclick="convertOCRToBulk()">抽出結果を出走表入力欄へ</button></div>
+ </div>
+ <div class="panel">
   <h2>出走表の一括入力</h2>
   <p class="notice">コピーした出走表を貼り付け。対応形式：馬番・馬名のタブ区切り／「馬番 馬名」形式／名前,能力,調子のCSV。読み取り後、評価値は必ず確認してください。</p>
   <textarea id="bulkInput" rows="6" style="width:100%;background:#0b1118;color:var(--text);border:1px solid #354452;border-radius:9px;padding:12px" placeholder="1&#9;馬名A&#10;2&#9;馬名B&#10;3&#9;馬名C"></textarea>
@@ -349,6 +361,75 @@ function renderBettingPlan(){
  html+='</tbody></table></div>';}else html+='<p class="notice">期待値プラス候補はありません。オッズ未入力、またはモデル期待値が0以下の場合は購入候補を出しません。</p>';
  html+='</div><p class="notice">重要：確率は未校正の暫定モデル値です。実測勝率ではなく、期待値プラス表示も利益を保証しません。全組み合わせではなく、表示対象の上位候補だけを評価しています。</p></div>';
  host.innerHTML=html;pending.tickets=tickets;
+}
+
+
+let selectedRacecardImage=null;
+let ocrWorkerPromise=null;
+document.getElementById("racecardImage").addEventListener("change",function(){
+ const file=this.files?.[0],preview=document.getElementById("racecardPreview"),button=document.getElementById("ocrButton"),status=document.getElementById("ocrStatus");
+ selectedRacecardImage=file||null;
+ if(!file){preview.classList.add("hidden");button.disabled=true;status.textContent="画像を選択してください。";return;}
+ if(!/^image\/(png|jpeg|webp)$/.test(file.type)){selectedRacecardImage=null;button.disabled=true;status.textContent="PNG・JPG・WEBP画像を選択してください。";return;}
+ if(file.size>15*1024*1024){selectedRacecardImage=null;button.disabled=true;status.textContent="画像サイズは15MB以下にしてください。";return;}
+ preview.src=URL.createObjectURL(file);preview.classList.remove("hidden");button.disabled=false;
+ status.textContent="画像を選択しました。読み取りを実行してください。";
+});
+function loadTesseract(){
+ if(window.Tesseract)return Promise.resolve(window.Tesseract);
+ if(ocrWorkerPromise)return ocrWorkerPromise;
+ ocrWorkerPromise=new Promise((resolve,reject)=>{
+  const script=document.createElement("script");
+  script.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+  script.onload=()=>window.Tesseract?resolve(window.Tesseract):reject(new Error("OCRライブラリを読み込めませんでした"));
+  script.onerror=()=>reject(new Error("OCRライブラリの読み込みに失敗。通信環境を確認してください"));
+  document.head.appendChild(script);
+ });
+ return ocrWorkerPromise;
+}
+async function runRacecardOCR(){
+ if(!selectedRacecardImage)return alert("先に出馬表画像を選択してください");
+ const button=document.getElementById("ocrButton"),status=document.getElementById("ocrStatus"),out=document.getElementById("ocrText");
+ button.disabled=true;button.textContent="読み取り中...";
+ status.textContent="OCRエンジンを準備しています。初回は日本語データの読み込みに時間がかかります。";
+ try{
+  const Tesseract=await loadTesseract();
+  const result=await Tesseract.recognize(selectedRacecardImage,"jpn+eng",{
+   logger:m=>{if(m.status==="recognizing text")status.textContent="文字を読み取り中... "+Math.round((m.progress||0)*100)+"%";}
+  });
+  out.value=result.data.text||"";
+  const confidence=Math.round(result.data.confidence||0);
+  status.textContent="読み取り完了（OCR信頼度の目安："+confidence+"%）。馬番・馬名・騎手・オッズの誤認識がないか確認し、「抽出結果を出走表入力欄へ」を押してください。";
+  if(!out.value.trim())status.textContent="文字を認識できませんでした。解像度の高い画像、または明るく鮮明な画像を試してください。";
+ }catch(e){
+  status.textContent="読み取りエラー："+e.message;
+ }finally{button.disabled=!selectedRacecardImage;button.textContent="画像を読み取る";}
+}
+function convertOCRToBulk(){
+ const raw=document.getElementById("ocrText").value.trim(),status=document.getElementById("ocrStatus");
+ if(!raw){status.textContent="OCR抽出テキストがありません。";return;}
+ const lines=raw.split(/\r?\n/).map(x=>x.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[　\t]+/g," ").trim()).filter(Boolean);
+ const converted=[];
+ for(const line of lines){
+  if(/^(枠番|馬番|馬名|騎手|斤量|単勝|人気|出走表|発走)/.test(line))continue;
+  let m=line.match(/^\s*(\d{1,2})\s+(\d{1,2})\s+(.+)$/);
+  let num,name;
+  if(m&&Number(m[1])<=8&&Number(m[2])<=18){num=Number(m[2]);name=m[3];}
+  else{
+   m=line.match(/^\s*(\d{1,2})[\s.、:：-]+(.+)$/);
+   if(!m)continue;
+   num=Number(m[1]);name=m[2];
+  }
+  name=name.replace(/\s+(牡|牝|セ|騎手|斤量|単勝|人気|替|▲|△|☆|★).*$/,"").trim();
+  name=name.replace(/^[|｜:：・]+|[|｜]+$/g,"").trim();
+  if(num>=1&&num<=18&&name&&name.length<=50)converted.push({num,name});
+ }
+ const unique=[],seen=new Set();
+ for(const x of converted){if(!seen.has(x.num)){seen.add(x.num);unique.push(x);}}
+ if(unique.length<2){status.textContent="馬番・馬名を2頭以上抽出できませんでした。OCR抽出テキストを修正するか、通常の一括入力欄へ手動で貼り付けてください。";return;}
+ document.getElementById("bulkInput").value=unique.sort((a,b)=>a.num-b.num).map(x=>x.num+"\t"+x.name).join("\n");
+ status.textContent=unique.length+"頭分を一括入力欄へ変換しました。馬名と馬番を確認してから「出走馬データに変換」を押してください。OCR誤認識があり得るため自動登録はしません。";
+ document.getElementById("bulkInput").scrollIntoView({behavior:"smooth",block:"center"});
 }
 
 function parseBulkInput(){
