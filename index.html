@@ -281,30 +281,53 @@ function runPrediction(){
 function parseBulkInput(){
  const raw=document.getElementById("bulkInput").value.trim();
  if(!raw)return alert("出走表を貼り付けてください");
- const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean), parsed=[];
+ const lines=raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean), parsed=[];
+ const seen=new Set();
  for(const line of lines){
-  if(/^(馬番|枠番|番号|no\.?|馬名|出走馬)/i.test(line))continue;
-  let cells=(line.includes("\t")?line.split("\t"):line.split(",")).map(x=>x.trim());
+  if(/^(枠番|馬番|車番|番号|no\\.?|馬名|出走馬|horse|選手名)/i.test(line))continue;
+  let cells=(line.includes("\\t")?line.split("\\t"):line.split(/\\s{2,}|,/)).map(x=>x.trim()).filter(Boolean);
   let number=null,name="",ability=70,condition=70;
-  if(cells.length>=2 && /^\d{1,2}$/.test(cells[0])){
-   number=Number(cells[0]);name=cells[1];
-   if(cells.length>=4 && /^\d+(\.\d+)?$/.test(cells[2]) && /^\d+(\.\d+)?$/.test(cells[3])){ability=Number(cells[2]);condition=Number(cells[3]);}
-  }else if(cells.length>=3 && /^\d+(\.\d+)?$/.test(cells[1]) && /^\d+(\.\d+)?$/.test(cells[2])){
-   name=cells[0];ability=Number(cells[1]);condition=Number(cells[2]);number=parsed.length+1;
-  }else{
-   const m=line.match(/^\s*(\d{1,2})[\s.、:：-]+(.+?)\s*$/);
-   if(m){number=Number(m[1]);name=m[2].split(/\s{2,}/)[0].trim();}
+  // Tabular race cards: gate number + horse number + name, or horse number + name.
+  let numeric=[];
+  for(let i=0;i<Math.min(cells.length,4);i++){
+   if(/^\\d{1,2}$/.test(cells[i]))numeric.push({value:Number(cells[i]),index:i});
   }
-  name=name.replace(/\s+(牡|牝|セ|騎手|斤量).*$/,"").trim();
-  if(name && name.length<=40){if(!number)number=parsed.length+1;parsed.push({number,name,ability,condition,extra1:70,extra2:70,extra3:70,line:""});}
+  if(numeric.length>=2 && numeric[0].value<=8 && numeric[1].value>=1 && numeric[1].value<=18){
+   number=numeric[1].value;
+   name=cells[numeric[1].index+1]||"";
+  }else if(numeric.length>=1){
+   number=numeric[0].value;
+   name=cells[numeric[0].index+1]||"";
+  }
+  // CSV form: name, ability, condition.
+  if(!name && cells.length>=3 && /^\\d+(\\.\\d+)?$/.test(cells[1]) && /^\\d+(\\.\\d+)?$/.test(cells[2])){
+   name=cells[0];ability=Number(cells[1]);condition=Number(cells[2]);number=parsed.length+1;
+  }
+  // Plain text form: "1 馬名", "1. 馬名", or "1 馬名 牡..."
+  if(!name){
+   const m=line.match(/^\\s*(\\d{1,2})[\\s.、:：-]+(.+?)\\s*$/);
+   if(m){number=Number(m[1]);name=m[2].split(/\\s{2,}/)[0].trim();}
+  }
+  // Remove common sex/age/weight/jockey tail fields without changing the horse name.
+  name=name.replace(/\\s+(牡|牝|セ|騎手|斤量|単勝|人気).*$/,"").trim();
+  name=name.replace(/^\\d+\\s*/,"").trim();
+  if(name && name.length<=40 && Number.isInteger(number) && number>=1 && number<=18 && !seen.has(number)){
+   if(cells.length>=4 && /^\\d+(\\.\\d+)?$/.test(cells[2]) && /^\\d+(\\.\\d+)?$/.test(cells[3])){
+    ability=Number(cells[2]);condition=Number(cells[3]);
+   }
+   if(ability>100||condition>100){ability=70;condition=70;}
+   parsed.push({number,name,ability,condition,extra1:70,extra2:70,extra3:70,line:""});
+   seen.add(number);
+  }
  }
- const unique=parsed.filter((x,i,a)=>a.findIndex(y=>y.number===x.number)===i);
- if(unique.length<2)return alert("2名以上を読み取れません。『1 馬名』または『馬名,能力,調子』形式で貼り付けてください");
+ if(parsed.length<2)return alert("読み取れた出走者が2名未満です。馬番と馬名が同じ行にある形式で貼り付けてください。例：1\\t馬名A\\n2\\t馬名B");
  sport="horse";
  document.getElementById("horseBtn").classList.add("active","horse");
  document.getElementById("keirinBtn").classList.remove("active","keirin");
- competitors=unique;renderCompetitors();document.getElementById("prediction").classList.add("hidden");
- document.getElementById("bulkStatus").textContent=unique.length+"頭を読み取りました。能力・調子などの初期値70は仮値です。実データに修正してから分析してください。";
+ competitors=parsed.sort((a,b)=>a.number-b.number);
+ renderCompetitors();
+ document.getElementById("prediction").classList.add("hidden");
+ document.getElementById("bulkStatus").textContent=parsed.length+"頭を読み取りました。評価値70は仮の初期値です。出馬表から能力評価を取得したわけではないため、実際のデータに置き換えてください。";
 }
 async function requestAIAnalysis(){
  if(!pending)return alert("先に通常の予測を実行してください");
