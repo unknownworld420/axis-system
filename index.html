@@ -435,7 +435,7 @@ async function importJRAResultsCSV(){
   for(const file of files){
    if(!/\.csv$/i.test(file.name))throw new Error(file.name+" はCSVではありません");
    const parsed=parseJRAResultsCSV(await axisReadText(file));
-   all.push(...parsed);
+   for(const record of parsed)all.push(record);
    stored.push({id:"jra-results|"+file.name+"|"+file.size+"|"+file.lastModified,dataset:"jra-results",name:file.name,size:file.size,type:"csv",importedAt:new Date().toISOString(),content:file});
   }
   const seen=new Set();for(const r of all){if(seen.has(r.resultKey))throw new Error("選択したCSV間で同一レース・馬番が重複しています");seen.add(r.resultKey);}
