@@ -574,6 +574,7 @@ function jraMeasureRaces(races,mode){
  const n=races.length||1;
  return {n,first:first/n,winnerTop3:winnerTop3/n,top3Overlap:top3Overlap/n,random:randomExpected/n};
 }
+function jraMeasureWeights(races,weights){let first=0,top3=0,overlap=0;for(const race of races){const ranked=[...race.rows].sort((a,b)=>jraWeighted(b.f,weights)-jraWeighted(a.f,weights));if(Number(ranked[0].r.finish)===1)first++;if(ranked.slice(0,3).some(x=>Number(x.r.finish)===1))top3++;overlap+=ranked.slice(0,3).filter(x=>Number(x.r.finish)<=3).length;}const n=races.length||1;return {n,first:first/n,winnerTop3:top3/n,top3Overlap:overlap/n,random:0};}
 function jraMetricsTable(rows){
  const pct=x=>(x*100).toFixed(2)+"%";
  return '<table><tr><th>区分</th><th>レース数</th><th>1位1着率</th><th>上位3頭に勝馬</th><th>上位3頭の3着内数</th></tr>'+
@@ -609,7 +610,7 @@ async function runJRAResultsBacktest(){
   const modelDefs=[["horse","馬の過去成績のみ"],["horseJockey","馬＋騎手"],["horseConditions","馬＋競馬場・距離"],["full","全特徴量（基準モデル）"]];
   const modelRows=modelDefs.map(([mode,label])=>({label,m:jraMeasureRaces(test,mode)}));
   const optimized=jraOptimizeWeights(races.slice(0,cut));
-  const optimizedTest=jraMeasureRaces(test,"optimized");
+  const optimizedTest=jraMeasureWeights(test,optimized.weights);
   const pct=x=>(x*100).toFixed(2)+"%";
   const details=[];
   for(const race of test.slice(0,10)){
@@ -622,6 +623,9 @@ async function runJRAResultsBacktest(){
    '<h3>① 年度別成績</h3>'+jraMetricsTable(years)+
    '<h3>② 競馬場別成績</h3>'+jraMetricsTable(venues)+
    '<h3>③ モデル比較</h3>'+jraMetricsTable(modelRows)+
+   '<h3>④ 学習期間のみで調整した重み候補</h3><p class="notice">学習期間：'+races[0].date+' ～ '+races[cut-1].date+'。未使用検証期間：'+test[0].date+' ～ '+test[test.length-1].date+'。</p>'+
+   '<table><tr><th>特徴量</th><th>候補重み</th></tr>'+["馬の過去勝率","馬の複勝圏率","騎手勝率","馬×競馬場勝率","馬×距離勝率"].map((name,i)=>'<tr><td>'+name+'</td><td>'+(optimized.weights[i]*100).toFixed(1)+'%</td></tr>').join("")+'</table>'+
+   '<p class="notice">学習期間1位的中率：'+(optimized.trainAccuracy*100).toFixed(2)+'% / 未使用検証期間の候補モデル：'+(optimizedTest.first*100).toFixed(2)+'% / 現行基準モデル：'+(jraMeasureRaces(test,"full").first*100).toFixed(2)+'%。候補は自動採用しません。</p>'+
    '<p class="notice">モデル比較は同じ検証レースで固定ルールを比較。自動学習・自動採用は行いません。馬の過去成績のみ／馬＋騎手／馬＋競馬場・距離／全特徴量の順です。</p>'+
    '<h3>全特徴量モデルの検証例（最大10件）</h3><table><tr><th>日付</th><th>競馬場</th><th>頭数</th><th>予測1位</th><th>着順</th><th>実際の1着</th></tr>'+details.map(d=>'<tr><td>'+d.date+'</td><td>'+escapeHTML(d.course)+'</td><td>'+d.field+'</td><td>'+escapeHTML(d.pick)+'</td><td>'+d.finish+'着</td><td>'+escapeHTML(d.winner)+'</td></tr>').join("")+'</table>';
   status.textContent="拡張バックテスト完了。年度別・競馬場別・4モデル比較を未使用期間"+test.length.toLocaleString()+"レースで評価しました。";
