@@ -168,11 +168,23 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
   <p class="notice">旧版の保存データ（axis_system_v02）は削除・上書きしません。旧版データの自動変換は未対応です。旧版を開ける状態でバックアップを保管してください。</p>
   <p class="notice">データはこの端末のブラウザ内に保存されます。ブラウザのデータ削除や端末変更に備えて、定期的にバックアップしてください。</p>
   <div class="actions">
-   <button class="primary" onclick="exportJSON()">JSONバックアップ</button>
+   <button class="primary" onclick="exportJSON()">全データJSONバックアップ</button>
    <button class="secondary" onclick="document.getElementById('importFile').click()">バックアップを復元</button>
    <input id="importFile" class="hidden" type="file" accept=".json,application/json" onchange="importJSON(event)">
    <button class="secondary" onclick="exportCSV()">CSV出力</button>
   </div>
+  <h3>保存データの管理</h3>
+  <p class="notice">分析履歴・開催データ・更新情報は別々に管理します。種類別削除では他のデータは残ります。削除前に全データバックアップを推奨します。</p>
+  <div id="storageSummary" class="notice"></div>
+  <div class="actions">
+   <button class="secondary" onclick="deleteStoredData('schedule')">開催データを削除</button>
+   <button class="secondary" onclick="deleteStoredData('meta')">更新情報を削除</button>
+   <button class="secondary" onclick="deleteStoredData('records')">分析履歴を削除</button>
+  </div>
+  <div class="actions">
+   <button class="danger" onclick="deleteStoredData('all')">AXIS保存データを全削除</button>
+  </div>
+  <p class="notice">全削除はAXISの現行3種類の保存データが対象です。旧版データ（axis_system_v02）は対象外です。</p>
  </div>
  <div class="panel">
   <h2>検証指標</h2>
@@ -224,7 +236,7 @@ function showTab(name){
  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x.dataset.tab===name));
  if(name==="home")renderHome();
  if(name==="records")renderRecords();
- if(name==="settings")renderValidation();
+ if(name==="settings"){renderValidation();refreshStorageSummary();}
 }
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 function openAnalysis(type){setSport(type);showTab("analysis")}
@@ -638,7 +650,8 @@ function downloadFile(name,content,type){
  URL.revokeObjectURL(url);
 }
 function exportJSON(){
- downloadFile("axis-system-backup.json",JSON.stringify(records,null,2),"application/json");
+ const backup={format:"AXIS_BACKUP",version:1,exportedAt:new Date().toISOString(),records,scheduleData:loadScheduleData(),dataMeta:loadDataMeta()};
+ downloadFile("axis-system-full-backup.json",JSON.stringify(backup,null,2),"application/json");
 }
 function importJSON(event){
  const file=event.target.files?.[0];if(!file)return;
@@ -646,12 +659,37 @@ function importJSON(event){
  reader.onload=()=>{
   try{
    const data=JSON.parse(reader.result);
-   if(!Array.isArray(data))throw new Error();
-   if(!confirm("現在の記録を置き換えて復元しますか？"))return;
-   records=data;persist();renderHome();alert("復元しました");
-  }catch(e){alert("バックアップファイルを読み込めませんでした")}
+   if(Array.isArray(data)){
+    if(!confirm("旧形式の分析履歴バックアップです。現在の分析履歴だけを置き換えますか？"))return;
+    records=data;persist();renderHome();renderRecords();alert("分析履歴を復元しました");return;
+   }
+   if(!data||data.format!=="AXIS_BACKUP"||!Array.isArray(data.records))throw new Error("AXISバックアップ形式ではありません");
+   if(data.scheduleData!==null&&data.scheduleData!==undefined&&(!Array.isArray(data.scheduleData.days)))throw new Error("開催データが不正です");
+   if(data.dataMeta!==null&&typeof data.dataMeta!=="object")throw new Error("更新情報が不正です");
+   if(!confirm("現在の分析履歴・開催データ・更新情報をバックアップ内容に置き換えますか？"))return;
+   records=data.records;persist();
+   if(data.scheduleData){scheduleData=data.scheduleData;localStorage.setItem(SCHEDULE_KEY,JSON.stringify(scheduleData))}else{scheduleData=null;localStorage.removeItem(SCHEDULE_KEY)}
+   dataMeta=data.dataMeta||{};saveDataMeta();refreshScheduleVenues();refreshDataStatus();renderHome();renderRecords();refreshStorageSummary();alert("全データを復元しました");
+  }catch(e){alert("復元できませんでした："+e.message)}
  };
  reader.readAsText(file);event.target.value="";
+}
+function refreshStorageSummary(){
+ const el=document.getElementById("storageSummary");if(!el)return;
+ const dayCount=scheduleData&&Array.isArray(scheduleData.days)?scheduleData.days.length:0;
+ const venueCount=dayCount?scheduleData.days.reduce((n,d)=>n+(d.venues||[]).length,0):0;
+ el.textContent="分析履歴："+records.length+"件 / 開催データ："+(dayCount?dayCount+"日・"+venueCount+"競馬場":"未登録")+" / 更新情報："+Object.keys(dataMeta||{}).length+"項目";
+}
+function deleteStoredData(kind){
+ const labels={schedule:"開催データ",meta:"更新情報",records:"分析履歴",all:"AXIS保存データ全体"};
+ const label=labels[kind];if(!label)return;
+ const msg=kind==="all"?"分析履歴・開催データ・更新情報をすべて削除します。旧版データは削除しません。続行しますか？":label+"だけを削除します。他のデータは残ります。続行しますか？";
+ if(!confirm(msg))return;
+ if(kind==="schedule"||kind==="all"){localStorage.removeItem(SCHEDULE_KEY);scheduleData=null}
+ if(kind==="meta"||kind==="all"){localStorage.removeItem(DATA_META_KEY);dataMeta={}}
+ if(kind==="records"||kind==="all"){localStorage.removeItem(STORE_KEY);records=[];persist()}
+ refreshScheduleVenues();refreshDataStatus();renderHome();renderRecords();renderValidation();refreshStorageSummary();
+ alert(label+"を削除しました");
 }
 function exportCSV(){
  const rows=[["競技","日付","開催場","レース番号","レース名","予測順位","番号","名前","スコア","参考勝率","実際の着順"]];
