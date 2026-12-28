@@ -108,7 +108,7 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
  </div>
   <div class="panel">
   <h2>出走データ</h2>
-  <p class="notice">各評価は0〜100。根拠のない70点は仮値です。単勝オッズ・組み合わせオッズは最新値を手入力してください。</p>
+  <p class="notice">各評価は0〜100。重み：基礎能力30%・近走25%・騎手15%・コース10%・枠展開5%・距離馬場15%。70点は仮値です。単勝・組み合わせオッズは最新値を入力してください。</p>
   <div id="competitors"></div>
   <div class="actions">
    <button class="secondary" onclick="addCompetitor()">＋ 出走者を追加</button>
@@ -275,7 +275,7 @@ function runPrediction(){
   competitors:JSON.parse(JSON.stringify(competitors)),ranked,actual:[],createdAt:new Date().toISOString()
  };
  document.getElementById("resultInfo").textContent=
-  `${sport==="horse"?"JRA 競馬":"競輪"} / ${date||"日付未設定"} / ${venue} ${raceNo} / ${ranked.length}名`;
+  `JRA / ${date||"日付未設定"} / ${venue} ${raceNo} / ${pending.distance?pending.distance+"m":"距離未設定"} / ${pending.surface||"芝ダ未設定"} / 馬場${pending.trackCondition||"未設定"} / ${ranked.length}頭`;
  document.getElementById("ranking").innerHTML=ranked.map((x,i)=>`
   <div class="result-row">
    <div class="rank">${i+1}</div>
@@ -361,7 +361,7 @@ function parseBulkInput(){
   if(/^(枠番|馬番|車番|番号|no\.?|馬名|出走馬|選手名|氏名|選手)/i.test(line))continue;
   let cells=line.includes("\t")?line.split("\t").map(x=>x.trim()):line.split(/,{1}/).map(x=>x.trim());
   cells=cells.filter(Boolean);
-  let number=null,name="",ability=70,condition=70,extra1=70,extra2=70,extra3=70;
+  let number=null,name="",ability=70,condition=70,extra1=70,extra2=70,extra3=70,extra4=70,winOdds="";
   // Tab-separated JRA format: 枠番 / 馬番 / 馬名 / ...
   if(isHorse && cells.length>=3 && /^\d{1,2}$/.test(cells[0]) && /^\d{1,2}$/.test(cells[1])){
    number=Number(cells[1]);name=cells[2];
@@ -381,12 +381,14 @@ function parseBulkInput(){
    if(cells[4]&&/^\d+(?:\.\d+)?$/.test(cells[4]))extra1=Number(cells[4]);
    if(cells[5]&&/^\d+(?:\.\d+)?$/.test(cells[5]))extra2=Number(cells[5]);
    if(cells[6]&&/^\d+(?:\.\d+)?$/.test(cells[6]))extra3=Number(cells[6]);
+   if(cells[7]&&/^\d+(?:\.\d+)?$/.test(cells[7]))extra4=Number(cells[7]);
+   if(cells[8]&&/^\d+(?:\.\d+)?$/.test(cells[8]))winOdds=cells[8];
   }
   name=String(name||"").replace(/^\d+\s*/,"").replace(/\s+(牡|牝|セ|騎手|斤量|単勝|人気|A級|S級).*$/,"").trim();
   if(!Number.isInteger(number)||number<1||number>(isHorse?18:9)||!name||name.length>50||seen.has(number))continue;
   const vals=[ability,condition,extra1,extra2,extra3];
   if(vals.some(v=>!Number.isFinite(v)||v<0||v>100)){ability=condition=extra1=extra2=extra3=70;}
-  parsed.push({number,name,ability,condition,extra1,extra2,extra3,line:""});
+  parsed.push({number,name,ability,condition,extra1,extra2,extra3,extra4,winOdds,line:""});
   seen.add(number);
  }
  if(parsed.length<2){status.textContent="2名以上を読み取れませんでした。番号と名前が同じ行にある形式で貼り付けてください。例：1 馬名A / 2 馬名B";return;}
