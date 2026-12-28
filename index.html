@@ -372,7 +372,7 @@ function openAxisDB(){
  if(axisDbPromise)return axisDbPromise;
  axisDbPromise=new Promise((resolve,reject)=>{
   if(!("indexedDB" in window)){reject(new Error("このブラウザはIndexedDBに対応していません"));return}
-  const req=indexedDB.open(AXIS_DB_NAME,3);
+  const req=indexedDB.open(AXIS_DB_NAME,4);
   req.onupgradeneeded=()=>{
    const db=req.result;
    if(!db.objectStoreNames.contains("races")){const st=db.createObjectStore("races",{keyPath:"raceKey"});st.createIndex("dataset","dataset",{unique:false})}
@@ -553,7 +553,9 @@ async function exportJRAFeatures(){
 async function clearJRAFeatures(){
  if(!confirm("生成したJRA時系列特徴量だけを削除しますか？元のJRA実績CSV・予測履歴は残ります。"))return;
  try{
-  const db=await openAxisDB(),tx=db.transaction("features","readwrite"),idx=tx.objectStore("features").index("dataset"),req=idx.openCursor("jra-features");
+  const db=await openAxisDB();
+  if(!db.objectStoreNames.contains("features")){document.getElementById("jraFeatureStatus").textContent="特徴量DBはまだ作成されていません。元データは保持されています。";return;}
+  const tx=db.transaction("features","readwrite"),idx=tx.objectStore("features").index("dataset"),req=idx.openCursor("jra-features");
   req.onsuccess=()=>{const cur=req.result;if(cur){cur.delete();cur.continue();}};
   await axisTxDone(tx);document.getElementById("jraFeatureStatus").textContent="時系列特徴量を削除しました。元の実績データは保持しています。";await refreshJRAFeatureSummary();
  }catch(e){document.getElementById("jraFeatureStatus").textContent="削除失敗："+e.message}
