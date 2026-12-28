@@ -372,7 +372,7 @@ function openAxisDB(){
  if(axisDbPromise)return axisDbPromise;
  axisDbPromise=new Promise((resolve,reject)=>{
   if(!("indexedDB" in window)){reject(new Error("このブラウザはIndexedDBに対応していません"));return}
-  const req=indexedDB.open(AXIS_DB_NAME,4);
+  const req=indexedDB.open(AXIS_DB_NAME,5);
   req.onupgradeneeded=()=>{
    const db=req.result;
    if(!db.objectStoreNames.contains("races")){const st=db.createObjectStore("races",{keyPath:"raceKey"});st.createIndex("dataset","dataset",{unique:false})}
