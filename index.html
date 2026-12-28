@@ -64,6 +64,7 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
  <button class="active" data-tab="home">OVERVIEW</button>
  <button data-tab="analysis">ANALYSIS</button>
  <button data-tab="records">RECORDS</button>
+ <button data-tab="learning">LEARNING</button>
  <button data-tab="settings">DATA</button>
 </nav>
 <main>
@@ -160,6 +161,27 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
  <div id="recordList" class="panel">記録はありません。</div>
 </section>
 
+<section id="learning" class="hidden">
+ <h1>LEARNING / BACKTEST</h1>
+ <div class="sub">過去レースの取込・時系列検証・改善案・モデル比較</div>
+ <div class="panel">
+  <h2>過去データを取り込む</h2>
+  <p class="notice">JSONまたはCSVを読み込みます。各馬の評価値（基礎能力・調子・騎手・コース・枠展開・距離馬場）と実際の着順が必要です。着順後に判明した情報を予測時点の特徴量に混ぜないでください。</p>
+  <div class="actions"><button class="primary" onclick="document.getElementById('learningFile').click()">過去データを読み込む</button><button class="secondary" onclick="downloadLearningTemplate()">入力テンプレート</button><input id="learningFile" class="hidden" type="file" accept=".json,.csv,text/csv,application/json" onchange="importLearningFile(event)"></div>
+  <div id="learningStatus" class="notice">過去データは未登録です。</div>
+ </div>
+ <div class="panel">
+  <h2>バックテスト</h2>
+  <p class="notice">日付順に並べ、古い80%を調整用、新しい20%を未使用検証用として分割します。各レースの1着予測を比較します。入力評価値を使った検証であり、過去の出馬表から評価値を自動復元するものではありません。</p>
+  <div class="actions"><button class="primary" onclick="runLearningBacktest()">バックテストを実行</button><button class="secondary" onclick="exportLearningData()">学習データを出力</button><button class="secondary" onclick="clearLearningData()">学習データを削除</button></div>
+  <div id="learningResults"></div>
+ </div>
+ <div class="panel">
+  <h2>改善案・モデル比較</h2>
+  <p class="notice">基準モデルと、調整用データだけで算出した候補モデルを比較します。未使用検証データで改善が確認できない場合は採用を推奨しません。</p>
+  <div id="modelComparison" class="notice">バックテスト後に表示します。</div>
+ </div>
+</section>
 <section id="settings" class="hidden">
  <h1>DATA MANAGEMENT</h1>
  <div class="sub">データのバックアップと復元</div>
@@ -231,11 +253,93 @@ function loadRecords(){
  try{return JSON.parse(localStorage.getItem(STORE_KEY)||"[]")}catch(e){return []}
 }
 function persist(){localStorage.setItem(STORE_KEY,JSON.stringify(records))}
+const LEARNING_KEY="axis_learning_history_v1";
+let learningRaces=loadLearningRaces(),learningReport=null;
+function loadLearningRaces(){try{const x=JSON.parse(localStorage.getItem(LEARNING_KEY)||"[]");return Array.isArray(x)?x:[]}catch(e){return []}}
+function saveLearningRaces(){localStorage.setItem(LEARNING_KEY,JSON.stringify(learningRaces))}
+function downloadLearningTemplate(){
+ const sample={format:"AXIS_LEARNING_V1",races:[{date:"2026-01-04",venue:"中山",raceNo:"1R",raceName:"例示・実データではありません",horses:[{number:1,name:"馬名",ability:70,condition:70,jockeyScore:70,courseScore:70,paceScore:70,distanceGroundScore:70,actualFinish:1,winOdds:3.2},{number:2,name:"馬名",ability:65,condition:70,jockeyScore:65,courseScore:70,paceScore:65,distanceGroundScore:70,actualFinish:2,winOdds:5.1}]}]};
+ downloadFile("axis-learning-template.json",JSON.stringify(sample,null,2),"application/json");
+}
+function parseLearningCSV(text){
+ const lines=text.replace(/^\uFEFF/,"").split(/\r?\n/).filter(x=>x.trim());
+ if(lines.length<3)throw new Error("CSVはヘッダーと2頭以上のデータ行が必要です");
+ const parseLine=line=>{const out=[];let cur="",q=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'&&line[i+1]==='"'){cur+='"';i++}else if(c==='"')q=!q;else if(c===","&&!q){out.push(cur);cur=""}else cur+=c}out.push(cur);return out};
+ const head=parseLine(lines[0]).map(x=>x.trim());
+ const required=["date","venue","raceNo","number","name","ability","condition","jockeyScore","courseScore","paceScore","distanceGroundScore","actualFinish"];
+ required.forEach(k=>{if(!head.includes(k))throw new Error("CSVに必須列がありません："+k)});
+ const groups={};
+ lines.slice(1).forEach(line=>{const vals=parseLine(line),o={};head.forEach((k,i)=>o[k]=vals[i]??"");const key=[o.date,o.venue,o.raceNo].join("|");if(!groups[key])groups[key]={date:o.date,venue:o.venue,raceNo:o.raceNo,raceName:o.raceName||"",horses:[]};groups[key].horses.push({number:Number(o.number),name:o.name,ability:Number(o.ability),condition:Number(o.condition),jockeyScore:Number(o.jockeyScore),courseScore:Number(o.courseScore),paceScore:Number(o.paceScore),distanceGroundScore:Number(o.distanceGroundScore),actualFinish:Number(o.actualFinish),winOdds:o.winOdds?Number(o.winOdds):null})});
+ return {format:"AXIS_LEARNING_V1",races:Object.values(groups)};
+}
+function validateLearningRaces(data){
+ if(!data||!Array.isArray(data.races)||!data.races.length)throw new Error("races配列がありません");
+ const seen=new Set();
+ data.races.forEach((r,i)=>{
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(r.date)||!r.venue||!r.raceNo||!Array.isArray(r.horses)||r.horses.length<2)throw new Error((i+1)+"件目のレース情報が不正です");
+  const key=[r.date,r.venue,r.raceNo].join("|");if(seen.has(key))throw new Error("同じレースが重複しています："+key);seen.add(key);
+  const nums=new Set();
+  r.horses.forEach(h=>{
+   if(!Number.isInteger(Number(h.number))||!h.name)throw new Error("馬番・馬名が不正です");
+   if(nums.has(Number(h.number)))throw new Error("馬番が重複しています："+key);nums.add(Number(h.number));
+   ["ability","condition","jockeyScore","courseScore","paceScore","distanceGroundScore","actualFinish"].forEach(k=>{if(!Number.isFinite(Number(h[k]))||Number(h[k])<0||(k==="actualFinish"?Number(h[k])<1:Number(h[k])>100))throw new Error(k+"の値が不正です："+key)});
+  });
+  if(!r.horses.some(h=>Number(h.actualFinish)===1))throw new Error("1着馬がありません："+key);
+ });
+ return data.races;
+}
+function importLearningFile(event){
+ const file=event.target.files?.[0];if(!file)return;
+ const reader=new FileReader();reader.onload=()=>{try{
+  const raw=file.name.toLowerCase().endsWith(".csv")?parseLearningCSV(reader.result):JSON.parse(reader.result);
+  const incoming=validateLearningRaces(raw);
+  const merged=new Map(learningRaces.map(r=>[[r.date,r.venue,r.raceNo].join("|"),r]));
+  incoming.forEach(r=>merged.set([r.date,r.venue,r.raceNo].join("|"),r));
+  learningRaces=[...merged.values()].sort((a,b)=>a.date.localeCompare(b.date));saveLearningRaces();refreshLearningStatus();document.getElementById("learningResults").innerHTML="";document.getElementById("modelComparison").textContent="新しいデータを取り込みました。バックテストを実行してください。";
+  document.getElementById("learningStatus").textContent=incoming.length+"レースを取り込みました。重複キーは新しいデータで更新しました。";
+ }catch(e){document.getElementById("learningStatus").textContent="取込失敗："+e.message+"。既存データは保持しています。"}};
+ reader.readAsText(file);event.target.value="";
+}
+function refreshLearningStatus(){const el=document.getElementById("learningStatus");if(el)el.textContent="登録："+learningRaces.length+"レース / "+learningRaces.reduce((n,r)=>n+r.horses.length,0)+"頭 / "+(learningRaces.length?"最古 "+learningRaces[0].date+"・最新 "+learningRaces[learningRaces.length-1].date:"未登録")}
+function learningFeatures(h){return [Number(h.ability),Number(h.condition),Number(h.jockeyScore),Number(h.courseScore),Number(h.paceScore),Number(h.distanceGroundScore)]}
+function learningPredict(r,weights){
+ const scores=r.horses.map(h=>({h,score:learningFeatures(h).reduce((a,v,i)=>a+v*weights[i],0)})).sort((a,b)=>b.score-a.score);
+ const max=scores[0].score,ex=scores.map(x=>Math.exp((x.score-max)/12)),sum=ex.reduce((a,b)=>a+b,0);
+ return {winner:scores[0].h,top3:scores.slice(0,3).map(x=>x.h),probs:scores.map((x,i)=>({horse:x.h,p:ex[i]/sum}))};
+}
+function scoreLearningSet(set,weights){
+ if(!set.length)return null;let wins=0,top3=0,logloss=0,brier=0;
+ set.forEach(r=>{const p=learningPredict(r,weights),actual=r.horses.find(h=>Number(h.actualFinish)===1);if(Number(p.winner.number)===Number(actual.number))wins++;if(p.top3.some(h=>Number(h.number)===Number(actual.number)))top3++;const prob=p.probs.find(x=>Number(x.horse.number)===Number(actual.number))?.p||1e-9;logloss-=Math.log(Math.max(1e-9,prob));p.probs.forEach(x=>{const y=Number(x.horse.number)===Number(actual.number)?1:0;brier+=(x.p-y)**2})});
+ return {n:set.length,win:wins/set.length,top3:top3/set.length,logloss:logloss/set.length,brier:brier/set.reduce((n,r)=>n+r.horses.length,0)};
+}
+function runLearningBacktest(){
+ if(learningRaces.length<10){alert("時系列検証には最低10レースを推奨します。現在："+learningRaces.length);return}
+ const sorted=[...learningRaces].sort((a,b)=>a.date.localeCompare(b.date));
+ const cut=Math.max(1,Math.floor(sorted.length*.8)),train=sorted.slice(0,cut),test=sorted.slice(cut);
+ const base=[.30,.25,.15,.10,.05,.15];
+ let best={weights:base,metric:Infinity};
+ // grid-search small, constrained candidate set; training data only
+ const candidates=[];
+ for(let a=0;a<=4;a++)for(let b=0;b<=4;b++)for(let c=0;c<=4;c++)for(let d=0;d<=4;d++)for(let e=0;e<=4;e++){
+  const raw=[a,b,c,d,e,Math.max(0,4-a-b-c-d-e)];if(raw.reduce((x,y)=>x+y,0)!==4)continue;
+  const sum=raw.reduce((x,y)=>x+y,0);candidates.push(raw.map(x=>x/sum));
+ }
+ candidates.push(base);
+ candidates.forEach(w=>{const m=scoreLearningSet(train,w);if(m&&m.logloss<best.metric)best={weights:w,metric:m.logloss}});
+ const bm=scoreLearningSet(test,base),cm=scoreLearningSet(test,best.weights);
+ learningReport={train:train.length,test:test.length,base:bm,candidate:cm,weights:best.weights};
+ const pct=x=>(x*100).toFixed(1)+"%";
+ document.getElementById("learningResults").innerHTML='<div class="stats"><div class="stat"><small>全レース</small><strong>'+sorted.length+'</strong></div><div class="stat"><small>調整用80%</small><strong>'+train.length+'</strong></div><div class="stat"><small>未使用検証20%</small><strong>'+test.length+'</strong></div></div><p class="notice">検証対象期間：'+test[0].date+' 〜 '+test[test.length-1].date+'。この期間は重み調整に使用していません。</p>';
+ document.getElementById("modelComparison").innerHTML='<table><tr><th>指標</th><th>基準モデル</th><th>候補モデル</th></tr><tr><td>1着的中率</td><td>'+pct(bm.win)+'</td><td>'+pct(cm.win)+'</td></tr><tr><td>上位3頭包含率</td><td>'+pct(bm.top3)+'</td><td>'+pct(cm.top3)+'</td></tr><tr><td>Log Loss（低いほど良い）</td><td>'+bm.logloss.toFixed(4)+'</td><td>'+cm.logloss.toFixed(4)+'</td></tr><tr><td>Brier Score（低いほど良い）</td><td>'+bm.brier.toFixed(4)+'</td><td>'+cm.brier.toFixed(4)+'</td></tr></table><h3>候補モデルの評価重み</h3><p class="notice">基礎能力 '+pct(best.weights[0])+' / 調子 '+pct(best.weights[1])+' / 騎手 '+pct(best.weights[2])+' / コース '+pct(best.weights[3])+' / 枠・展開 '+pct(best.weights[4])+' / 距離・馬場 '+pct(best.weights[5])+'</p><p class="notice">'+(cm.logloss<bm.logloss?"候補は未使用検証データのLog Lossが改善しています。":"候補の改善は未使用検証データで確認できません。基準モデルを維持してください。")+' この比較は入力された評価値の品質に依存します。モデルは自動更新されません。</p>';
+}
+function exportLearningData(){downloadFile("axis-learning-data.json",JSON.stringify({format:"AXIS_LEARNING_V1",races:learningRaces},null,2),"application/json")}
+function clearLearningData(){if(!learningRaces.length)return;if(!confirm("取り込んだ過去データをすべて削除しますか？"))return;learningRaces=[];learningReport=null;saveLearningRaces();refreshLearningStatus();document.getElementById("learningResults").innerHTML="";document.getElementById("modelComparison").textContent="学習データを削除しました。"}
 function showTab(name){
  document.querySelectorAll("main section").forEach(x=>x.classList.toggle("hidden",x.id!==name));
  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x.dataset.tab===name));
  if(name==="home")renderHome();
  if(name==="records")renderRecords();
+ if(name==="learning")refreshLearningStatus();
  if(name==="settings"){renderValidation();refreshStorageSummary();}
 }
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
@@ -700,7 +804,7 @@ function exportCSV(){
  downloadFile("axis-system-records.csv",csv,"text/csv;charset=utf-8");
 }
 const localToday=new Date();document.getElementById("raceDate").value=[localToday.getFullYear(),String(localToday.getMonth()+1).padStart(2,"0"),String(localToday.getDate()).padStart(2,"0")].join("-");
-setSport("horse");renderHome();
+setSport("horse");renderHome();refreshLearningStatus();
 </script>
 </body>
 </html>
