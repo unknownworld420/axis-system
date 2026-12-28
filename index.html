@@ -448,7 +448,7 @@ function parseNetkeibaInfo(text){
   const winNumbers=String(cells[12]||"").trim().split(/[ ,、]+/).filter(Boolean),winRefunds=String(cells[13]||"").trim().split(/[ ,、]+/).filter(Boolean);
   const payoutByHorse=new Map();
   winNumbers.forEach((num,i)=>{const payout=netkeibaNumber(winRefunds[i]);if(payout!==null)payoutByHorse.set(Number(num),payout);});
-  map.set(id,{date,course:venue,surface,distance,race,meeting:Number(id.slice(4,6)),day:Number(id.slice(6,8)),weather:String(cells[10]||"").trim(),going:String(cells[11]||"").trim(),payoutByHorse});
+  map.set(id,{date,course:venue,surface,distance,race,meeting:Number(id.slice(6,8)),day:Number(id.slice(8,10)),weather:String(cells[10]||"").trim(),going:String(cells[11]||"").trim(),payoutByHorse});
  }
  if(!map.size)throw new Error("netkeiba_info.csv から12桁のレースIDを読み取れません");
  return map;
@@ -464,7 +464,7 @@ function parseNetkeibaData(text,infoMap){
   const resultKey=[info.date,info.course,info.meeting,info.day,info.race,horseNumber].join("|");
   if(seen.has(resultKey))throw new Error("同一レース・馬番が重複しています："+resultKey);seen.add(resultKey);
   if(odds===null)missingOdds++;
-  out.push({resultKey,raceKey:[info.date,info.course,info.meeting,info.day,info.race].join("|"),dataset:"jra-results",date:info.date,course:info.course,surface:info.surface,distance:info.distance,race:info.race,meeting:info.meeting,day:info.day,finish,horseNumber,horse:String(c[5]||"").trim(),jockey:String(c[9]||"").trim(),trainer:String(c[17]||"").trim(),winPayout:info.payoutByHorse.get(horseNumber)||0,winOdds:odds,gate,weight:netkeibaNumber(c[8]),going:info.going||null,time:String(c[10]||"").trim()||null,bodyWeight:netkeibaNumber(c[14]),bodyWeightDiff:netkeibaNumber(c[15]),popularity:netkeibaNumber(c[13]),horseId:String(c[1]||"").trim(),lastTime:String(c[11]||"").trim()||null,prize:String(c[18]||"").trim()||null,source:"netkeiba_scraper"});
+  out.push({resultKey,raceKey:[info.date,info.course,info.meeting,info.day,info.race].join("|"),dataset:"jra-results",date:info.date,course:info.course,surface:info.surface,distance:info.distance,race:info.race,meeting:info.meeting,day:info.day,finish,horseNumber,horse:String(c[5]||"").trim(),jockey:String(c[9]||"").trim(),trainer:String(c[16]||"").trim(),winPayout:info.payoutByHorse.get(horseNumber)||0,winOdds:odds,gate,weight:netkeibaNumber(c[8]),going:info.going||null,time:String(c[10]||"").trim()||null,bodyWeight:netkeibaNumber(c[14]),bodyWeightDiff:netkeibaNumber(c[15]),popularity:netkeibaNumber(c[13]),horseId:String(c[1]||"").trim(),lastTime:String(c[11]||"").trim()||null,prize:String(c[17]||"").trim()||null,source:"netkeiba_scraper"});
  }
  return {rows:out,skipped,missingInfo,missingOdds};
 }
