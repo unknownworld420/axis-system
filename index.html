@@ -562,17 +562,23 @@ function jraOptimizeWeights(races){
  return {weights:w,trainAccuracy:best};
 }
 function jraOptimizeConditionWeights(races){
- const fixed=[.40,.20,.15],conditionTotal=.25;
- let bestWeights=[...fixed,.15,.10],bestScore=-1;
- for(let coursePct=0;coursePct<=25;coursePct++){
-  const w=[...fixed,coursePct/100,(25-coursePct)/100];
+ // Keep horse win rate, horse top-3 rate and jockey contribution fixed.
+ // Tune only course/distance weights, with bounds and shrinkage toward the current 15/10 split.
+ const fixed=[.40,.20,.15],baselineCourse=.15,baselineDistance=.10;
+ let bestWeights=[...fixed,baselineCourse,baselineDistance],bestScore=-Infinity;
+ for(let coursePct=5;coursePct<=20;coursePct++){
+  const distancePct=25-coursePct;
+  if(distancePct<5||distancePct>20)continue;
+  const w=[...fixed,coursePct/100,distancePct/100];
   const m=jraMeasureWeights(races,w);
-  // Primary objective: first-place hit rate; tie-break by winner-in-top-3 rate.
-  const score=m.first+0.000001*m.winnerTop3;
+  // Composite objective: top-pick accuracy + winner coverage in top 3.
+  // Penalize large deviations from the established 15/10 allocation.
+  const deviation=Math.abs(w[3]-baselineCourse)+Math.abs(w[4]-baselineDistance);
+  const score=.60*m.first+.40*m.winnerTop3-.10*deviation;
   if(score>bestScore){bestScore=score;bestWeights=w;}
  }
  const m=jraMeasureWeights(races,bestWeights);
- return {weights:bestWeights,trainAccuracy:m.first,trainTop3:m.winnerTop3};
+ return {weights:bestWeights,trainAccuracy:m.first,trainTop3:m.winnerTop3,objective:bestScore};
 }
 function jraAblationForGroup(races,baseWeights){
  const names=["馬の過去勝率","馬の複勝圏率","騎手勝率","馬×競馬場勝率","馬×距離勝率"];
@@ -594,7 +600,7 @@ function jraWalkForward(races){
   const tuned=jraOptimizeConditionWeights(train);
   const candidate=jraMeasureWeights(valid,tuned.weights);
   const baseline=jraMeasureWeights(valid,[.40,.20,.15,.15,.10]);
-  rows.push({label:"期間"+(i+1),trainStart:train[0].date,trainEnd:train[train.length-1].date,validStart:valid[0].date,validEnd:valid[valid.length-1].date,trainN:train.length,validN:valid.length,weights:tuned.weights,candidate,baseline,delta:candidate.first-baseline.first});
+  rows.push({label:"期間"+(i+1),trainStart:train[0].date,trainEnd:train[train.length-1].date,validStart:valid[0].date,validEnd:valid[valid.length-1].date,trainN:train.length,validN:valid.length,weights:tuned.weights,candidate,baseline,delta:candidate.first-baseline.first,top3Delta:candidate.winnerTop3-baseline.winnerTop3});
  });
  return rows;
 }
@@ -687,7 +693,7 @@ async function runJRAResultsBacktest(){
    yearAblations.map(g=>'<h4>'+g.label+'</h4><table><tr><th>除外特徴量</th><th>レース数</th><th>1位1着率</th><th>基準との差</th></tr>'+g.rows.map(x=>'<tr><td>'+x.label+'</td><td>'+x.n+'</td><td>'+pct(x.first)+'</td><td>'+(x.delta>0?"+":"")+(x.delta*100).toFixed(2)+'pt</td></tr>').join("")+'</table>').join("")+
    venueAblations.map(g=>'<h4>'+escapeHTML(g.label)+'</h4><table><tr><th>除外特徴量</th><th>レース数</th><th>1位1着率</th><th>基準との差</th></tr>'+g.rows.map(x=>'<tr><td>'+x.label+'</td><td>'+x.n+'</td><td>'+pct(x.first)+'</td><td>'+(x.delta>0?"+":"")+(x.delta*100).toFixed(2)+'pt</td></tr>').join("")+'</table>').join("")+
    '<h3>⑦ 複数期間ウォークフォワード検証</h3><p class="notice">各期間の直前データだけで競馬場・距離の重みを調整し、その次の期間で評価。検証期間を学習に混ぜません。</p>'+
-   '<table><tr><th>期間</th><th>学習期間</th><th>検証期間</th><th>レース数</th><th>候補1位率</th><th>基準1位率</th><th>差</th></tr>'+walkForwardRows.map(x=>'<tr><td>'+x.label+'</td><td>'+x.trainStart+'～'+x.trainEnd+'</td><td>'+x.validStart+'～'+x.validEnd+'</td><td>'+x.trainN+'/'+x.validN+'</td><td>'+pct(x.candidate.first)+'</td><td>'+pct(x.baseline.first)+'</td><td>'+(x.delta>0?"+":"")+(x.delta*100).toFixed(2)+'pt</td></tr>').join("")+'</table>'+
+   '<table><tr><th>期間</th><th>学習期間</th><th>検証期間</th><th>レース数</th><th>候補1位率</th><th>基準1位率</th><th>差</th><th>候補上位3頭勝馬率</th><th>基準上位3頭勝馬率</th></tr>'+walkForwardRows.map(x=>'<tr><td>'+x.label+'</td><td>'+x.trainStart+'～'+x.trainEnd+'</td><td>'+x.validStart+'～'+x.validEnd+'</td><td>'+x.trainN+'/'+x.validN+'</td><td>'+pct(x.candidate.first)+'</td><td>'+pct(x.baseline.first)+'</td><td>'+(x.delta>0?"+":"")+(x.delta*100).toFixed(2)+'pt</td><td>'+pct(x.candidate.winnerTop3)+'</td><td>'+pct(x.baseline.winnerTop3)+'</td></tr>').join("")+'</table>'+
    '<h3>全特徴量モデルの検証例（最大10件）</h3><table><tr><th>日付</th><th>競馬場</th><th>頭数</th><th>予測1位</th><th>着順</th><th>実際の1着</th></tr>'+details.map(d=>'<tr><td>'+d.date+'</td><td>'+escapeHTML(d.course)+'</td><td>'+d.field+'</td><td>'+escapeHTML(d.pick)+'</td><td>'+d.finish+'着</td><td>'+escapeHTML(d.winner)+'</td></tr>').join("")+'</table>';
   status.textContent="拡張バックテスト完了。年度別・競馬場別・4モデル比較を未使用期間"+test.length.toLocaleString()+"レースで評価しました。";
  }catch(e){status.textContent="バックテスト失敗："+e.message;}
