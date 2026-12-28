@@ -111,12 +111,7 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
   <textarea id="ocrText" rows="5" class="ocr-result" placeholder="画像を読み取ると抽出テキストが表示されます"></textarea>
   <div class="actions"><button class="secondary" onclick="convertOCRToBulk()">抽出結果を出走表入力欄へ</button></div>
  </div>
- <div class="panel">
-<h2>オッズ取り込み（画像・PDF・テキスト）</h2>
-<p class="notice">画像・PDF・TXT・CSVから単勝・馬連・ワイド・3連複オッズを読み込みます。OCR結果は必ず確認してください。</p>
-<label>オッズ資料</label><input id="oddsFile" class="file-input" type="file" accept="image/png,image/jpeg,image/webp,application/pdf,text/plain,text/csv,.txt,.csv">
-<div class="actions"><button class="secondary" id="oddsReadButton" onclick="readOddsFile()" disabled>資料を読み取る</button><button class="secondary" onclick="applyOddsText()">オッズを反映</button></div>
-<label>抽出テキスト（修正可能）</label><textarea id="oddsText" rows="7" class="ocr-result" placeholder="例：5-6-12 1.49% 25.6&#10;1 馬名 3.4"></textarea><div id="oddsStatus" class="notice ocr-status">資料を選択してください。</div></div>
+
  <div class="panel">
   <h2>出走表の一括入力</h2>
   <p class="notice">コピーした出走表を貼り付け。対応形式：馬番・馬名・騎手名のタブ区切り／「馬番 馬名」形式／名前,能力,調子のCSV。タブ区切り例：1\t馬名\t騎手名。読み取り後、評価値は必ず確認してください。</p>
@@ -140,6 +135,12 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
   <h2>ANALYSIS RESULT</h2>
   <div class="notice" id="resultInfo"></div>
   <div id="ranking"></div>
+<div class="panel">
+<h2>オッズ取り込み（画像・PDF・テキスト）</h2>
+<p class="notice">画像・PDF・TXT・CSVから単勝・馬連・ワイド・3連複オッズを読み込みます。OCR結果は必ず確認してください。</p>
+<label>オッズ資料</label><input id="oddsFile" class="file-input" type="file" accept="image/png,image/jpeg,image/webp,application/pdf,text/plain,text/csv,.txt,.csv">
+<div class="actions"><button class="secondary" id="oddsReadButton" onclick="readOddsFile()" disabled>資料を読み取る</button><button class="secondary" onclick="applyOddsText()">オッズを反映</button></div>
+<label>抽出テキスト（修正可能）</label><textarea id="oddsText" rows="7" class="ocr-result" placeholder="例：5-6-12 1.49% 25.6&#10;1 馬名 3.4"></textarea><div id="oddsStatus" class="notice ocr-status">資料を選択してください。</div></div>
   <div id="combinationPlan"></div>
   <div class="actions"><button class="primary" onclick="savePrediction()">この予測を保存</button></div>
   <div class="actions"><button class="secondary" onclick="requestAIAnalysis()">AIによる展開分析</button></div>
@@ -352,7 +353,7 @@ function renderBettingPlan(){
  if(!pending)return;const host=document.getElementById("combinationPlan");
  const sections=[{type:"umaren",label:"馬連",cap:12},{type:"wide",label:"ワイド",cap:12},{type:"trio",label:"3連複",cap:20}],tickets=buildBetRecommendations();
  const spent=tickets.reduce((a,b)=>a+b.stake,0),budget=pending.budget||0;
- let html='<div class="panel"><h2>BETTING STRATEGY</h2><p class="notice">順位モデルから算出した組み合わせ確率です。オッズは手入力。候補は各券種のモデル確率上位のみ表示します。</p><div class="plan-summary"><div class="stat"><small>設定予算</small><strong>'+yen(budget)+'</strong></div><div class="stat"><small>期待値プラス候補</small><strong>'+tickets.length+'点</strong></div><div class="stat"><small>配分予定額</small><strong>'+yen(spent)+'</strong></div></div>';
+ let html='<div class="panel"><h2>BETTING STRATEGY</h2><p class="notice">順位モデルから算出した組み合わせ確率です。オッズは資料から取り込み、または個別入力できます。候補は各券種のモデル確率上位のみ表示します。</p><div class="plan-summary"><div class="stat"><small>設定予算</small><strong>'+yen(budget)+'</strong></div><div class="stat"><small>期待値プラス候補</small><strong>'+tickets.length+'点</strong></div><div class="stat"><small>配分予定額</small><strong>'+yen(spent)+'</strong></div></div>';
  for(const sec of sections){
   html+='<div class="combo-section"><h3>'+sec.label+' <span class="muted">／上位 '+sec.cap+'組</span></h3><div class="overflow"><table class="combo-table"><thead><tr><th>買い目</th><th>モデル確率</th><th>オッズ</th><th>期待値</th></tr></thead><tbody>';
   combinationCandidates(sec.type).slice(0,sec.cap).forEach(c=>{
