@@ -193,6 +193,14 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
   <p class="notice">このCSVに含まれない能力評価・調子・単勝オッズ等は補完しません。単勝払戻はCSV記録値をそのまま保持します。取込はJRA実績DBだけに保存されます。</p>
  </div>
  <div class="panel">
+  <h2>時系列特徴量生成エンジン</h2>
+  <p class="notice">各レースの予測日より前に確定した実績だけを使い、馬・騎手・調教師・競馬場・距離・馬場区分の成績を集計します。同日開催の結果は同日の特徴量に含めません。評価点への変換や自動採用は行わず、件数と実績率をそのまま保存します。</p>
+  <div class="actions"><button class="primary" onclick="generateJRAFeatures()">時系列特徴量を生成・更新</button><button class="secondary" onclick="exportJRAFeatures()">特徴量をCSV出力</button><button class="danger" onclick="clearJRAFeatures()">特徴量を削除</button></div>
+  <div id="jraFeatureStatus" class="notice">まだ生成していません。</div>
+  <div id="jraFeatureSummary" class="notice"></div>
+  <p class="notice">率は過去実績の単純比率です。過去出走がない場合は0%とせず「データなし」として扱います。特徴量は予測材料であり、能力や勝率を保証する点数ではありません。</p>
+ </div>
+ <div class="panel">
   <h2>バックテスト</h2>
   <p class="notice">日付順に並べ、古い80%を調整用、新しい20%を未使用検証用として分割します。各レースの1着予測を比較します。入力評価値を使った検証であり、過去の出馬表から評価値を自動復元するものではありません。</p>
   <div class="actions"><button class="primary" onclick="runDatasetBacktest()">選択DBをバックテスト</button><button class="secondary" onclick="runLearningBacktest()">従来の学習データを検証</button><button class="secondary" onclick="exportLearningData()">学習データを出力</button><button class="secondary" onclick="clearLearningData()">学習データを削除</button></div>
@@ -370,6 +378,7 @@ function openAxisDB(){
    if(!db.objectStoreNames.contains("races")){const st=db.createObjectStore("races",{keyPath:"raceKey"});st.createIndex("dataset","dataset",{unique:false})}
    if(!db.objectStoreNames.contains("files")){const st=db.createObjectStore("files",{keyPath:"id"});st.createIndex("dataset","dataset",{unique:false})}
    if(!db.objectStoreNames.contains("results")){const st=db.createObjectStore("results",{keyPath:"resultKey"});st.createIndex("dataset","dataset",{unique:false});st.createIndex("raceKey","raceKey",{unique:false})}
+   if(!db.objectStoreNames.contains("features")){const st=db.createObjectStore("features",{keyPath:"resultKey"});st.createIndex("dataset","dataset",{unique:false});st.createIndex("date","date",{unique:false})}
   };
   req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error("DBを開けません"));
  });
@@ -452,6 +461,99 @@ async function refreshJRAResultsSummary(){
   el.textContent=rows.length?("出走記録："+rows.length.toLocaleString()+"頭 / レース："+races.size.toLocaleString()+" / 期間："+dates[0]+" ～ "+dates[dates.length-1]):"JRA実績データは未登録です。";
  }catch(e){el.textContent="実績DB確認エラー："+escapeHTML(e.message)}
 }
+function axisRate(stat,field){return stat&&stat.starts?stat[field]/stat.starts:null}
+function axisFeatureStat(map,key){
+ if(!key)return null;
+ return map.get(key)||null;
+}
+function axisFeatureSnapshot(stat,prefix){
+ return {
+  [prefix+"Starts"]:stat?.starts||0,
+  [prefix+"Wins"]:stat?.wins||0,
+  [prefix+"Top3"]:stat?.top3||0,
+  [prefix+"WinRate"]:axisRate(stat,"wins"),
+  [prefix+"Top3Rate"]:axisRate(stat,"top3")
+ };
+}
+function axisFeatureAdd(map,key,finish){
+ if(!key)return;
+ let st=map.get(key);
+ if(!st){st={starts:0,wins:0,top3:0};map.set(key,st);}
+ st.starts++;if(finish===1)st.wins++;if(finish<=3)st.top3++;
+}
+async function generateJRAFeatures(){
+ const status=document.getElementById("jraFeatureStatus");
+ try{
+  const rows=await axisGetAll("results","jra-results");
+  if(!rows.length){status.textContent="先にJRA実績CSVを取り込んでください。";return;}
+  status.textContent="実績データを日付順に整理しています…";
+  rows.sort((a,b)=>a.date.localeCompare(b.date)||a.raceKey.localeCompare(b.raceKey)||a.horseNumber-b.horseNumber);
+  const horse=new Map(),jockey=new Map(),trainer=new Map(),course=new Map(),surface=new Map(),distance=new Map(),horseCourse=new Map(),horseSurface=new Map(),horseDistance=new Map();
+  const generated=[];let dayStart=0,processed=0;
+  while(dayStart<rows.length){
+   const day=rows[dayStart].date;let dayEnd=dayStart;
+   while(dayEnd<rows.length&&rows[dayEnd].date===day)dayEnd++;
+   for(let i=dayStart;i<dayEnd;i++){
+    const r=rows[i],h=String(r.horse||"").trim(),j=String(r.jockey||"").trim(),t=String(r.trainer||"").trim(),c=String(r.course||"").trim(),sf=String(r.surface||"").trim(),d=String(r.distance||"");
+    const f={resultKey:r.resultKey,dataset:"jra-features",date:r.date,raceKey:r.raceKey,horse:r.horse,horseNumber:r.horseNumber};
+    Object.assign(f,axisFeatureSnapshot(axisFeatureStat(horse,h),"horse"));
+    Object.assign(f,axisFeatureSnapshot(axisFeatureStat(jockey,j),"jockey"));
+    Object.assign(f,axisFeatureSnapshot(axisFeatureStat(trainer,t),"trainer"));
+    Object.assign(f,axisFeatureSnapshot(axisFeatureStat(course,c),"course"));
+    Object.assign(f,axisFeatureSnapshot(axisFeatureStat(surface,sf),"surface"));
+    Object.assign(f,axisFeatureSnapshot(axisFeatureStat(distance,d),"distance"));
+    Object.assign(f,axisFeatureSnapshot(axisFeatureStat(horseCourse,h+"|"+c),"horseCourse"));
+    Object.assign(f,axisFeatureSnapshot(axisFeatureStat(horseSurface,h+"|"+sf),"horseSurface"));
+    Object.assign(f,axisFeatureSnapshot(axisFeatureStat(horseDistance,h+"|"+d),"horseDistance"));
+    generated.push(f);
+   }
+   // Only after every runner on this date has its snapshot do today's results enter history.
+   for(let i=dayStart;i<dayEnd;i++){
+    const r=rows[i],finish=Number(r.finish),h=String(r.horse||"").trim(),j=String(r.jockey||"").trim(),t=String(r.trainer||"").trim(),c=String(r.course||"").trim(),sf=String(r.surface||"").trim(),d=String(r.distance||"");
+    axisFeatureAdd(horse,h,finish);axisFeatureAdd(jockey,j,finish);axisFeatureAdd(trainer,t,finish);
+    axisFeatureAdd(course,c,finish);axisFeatureAdd(surface,sf,finish);axisFeatureAdd(distance,d,finish);
+    axisFeatureAdd(horseCourse,h+"|"+c,finish);axisFeatureAdd(horseSurface,h+"|"+sf,finish);axisFeatureAdd(horseDistance,h+"|"+d,finish);
+   }
+   processed=dayEnd;dayStart=dayEnd;
+   if(processed%5000<dayEnd-dayStart||processed===rows.length){status.textContent="特徴量を計算中："+processed.toLocaleString()+" / "+rows.length.toLocaleString();await new Promise(resolve=>setTimeout(resolve,0));}
+  }
+  status.textContent="計算完了。IndexedDBへ保存しています…";
+  const db=await openAxisDB();
+  for(let start=0;start<generated.length;start+=1000){
+   const tx=db.transaction("features","readwrite"),store=tx.objectStore("features");
+   for(let i=start;i<Math.min(start+1000,generated.length);i++)store.put(generated[i]);
+   await axisTxDone(tx);
+   status.textContent="保存中："+Math.min(start+1000,generated.length).toLocaleString()+" / "+generated.length.toLocaleString();
+  }
+  status.textContent=generated.length.toLocaleString()+"頭分の時系列特徴量を生成・保存しました。";
+  await refreshJRAFeatureSummary();
+ }catch(e){status.textContent="生成失敗："+e.message}
+}
+async function refreshJRAFeatureSummary(){
+ const el=document.getElementById("jraFeatureSummary");if(!el)return;
+ try{
+  const rows=await axisGetAll("features","jra-features"),dates=rows.map(x=>x.date).sort();
+  el.textContent=rows.length?("生成済み："+rows.length.toLocaleString()+"頭 / 期間："+dates[0]+" ～ "+dates[dates.length-1]+" / 対象：馬・騎手・調教師・競馬場・距離・芝ダート・馬ごとの条件別成績"):"時系列特徴量は未生成です。";
+ }catch(e){el.textContent="特徴量DB確認エラー："+escapeHTML(e.message)}
+}
+async function exportJRAFeatures(){
+ try{
+  const rows=await axisGetAll("features","jra-features");
+  if(!rows.length){document.getElementById("jraFeatureStatus").textContent="出力する特徴量がありません。";return;}
+  const headers=["date","raceKey","horse","horseNumber","horseStarts","horseWins","horseTop3","horseWinRate","horseTop3Rate","jockeyStarts","jockeyWins","jockeyTop3","jockeyWinRate","jockeyTop3Rate","trainerStarts","trainerWins","trainerTop3","trainerWinRate","trainerTop3Rate","courseStarts","courseWins","courseTop3","courseWinRate","courseTop3Rate","surfaceStarts","surfaceWins","surfaceTop3","surfaceWinRate","surfaceTop3Rate","distanceStarts","distanceWins","distanceTop3","distanceWinRate","distanceTop3Rate","horseCourseStarts","horseCourseWins","horseCourseTop3","horseCourseWinRate","horseCourseTop3Rate","horseSurfaceStarts","horseSurfaceWins","horseSurfaceTop3","horseSurfaceWinRate","horseSurfaceTop3Rate","horseDistanceStarts","horseDistanceWins","horseDistanceTop3","horseDistanceWinRate","horseDistanceTop3Rate"];
+  const csv="\uFEFF"+[headers,...rows.map(r=>headers.map(k=>r[k]??""))].map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");
+  downloadFile("axis-jra-time-series-features.csv",csv,"text/csv;charset=utf-8");
+  document.getElementById("jraFeatureStatus").textContent=rows.length.toLocaleString()+"頭分をCSV出力しました。";
+ }catch(e){document.getElementById("jraFeatureStatus").textContent="出力失敗："+e.message}
+}
+async function clearJRAFeatures(){
+ if(!confirm("生成したJRA時系列特徴量だけを削除しますか？元のJRA実績CSV・予測履歴は残ります。"))return;
+ try{
+  const db=await openAxisDB(),tx=db.transaction("features","readwrite"),idx=tx.objectStore("features").index("dataset"),req=idx.openCursor("jra-features");
+  req.onsuccess=()=>{const cur=req.result;if(cur){cur.delete();cur.continue();}};
+  await axisTxDone(tx);document.getElementById("jraFeatureStatus").textContent="時系列特徴量を削除しました。元の実績データは保持しています。";await refreshJRAFeatureSummary();
+ }catch(e){document.getElementById("jraFeatureStatus").textContent="削除失敗："+e.message}
+}
 async function exportJRAResults(){
  try{
   const rows=await axisGetAll("results","jra-results");
@@ -524,7 +626,7 @@ function showTab(name){
  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x.dataset.tab===name));
  if(name==="home")renderHome();
  if(name==="records")renderRecords();
- if(name==="learning"){refreshLearningStatus();refreshDatasetSummary();refreshJRAResultsSummary();}
+ if(name==="learning"){refreshLearningStatus();refreshDatasetSummary();refreshJRAResultsSummary();refreshJRAFeatureSummary();}
  if(name==="settings"){renderValidation();refreshStorageSummary();}
 }
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
