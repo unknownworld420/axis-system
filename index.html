@@ -472,19 +472,23 @@ async function importNetkeibaCSVs(){
  const input=document.getElementById("netkeibaFiles"),status=document.getElementById("netkeibaStatus"),files=[...(input.files||[])];
  try{
   if(files.length!==2)throw new Error("netkeiba_data.csv と netkeiba_info.csv の2ファイルを同時に選択してください");
-  const texts=await Promise.all(files.map(axisReadText));
   const infoIndex=files.findIndex(f=>/info/i.test(f.name)),dataIndex=files.findIndex(f=>/data/i.test(f.name));
   if(infoIndex<0||dataIndex<0||infoIndex===dataIndex)throw new Error("ファイル名に info と data が含まれる2ファイルを選択してください");
-  status.textContent="CSVを解析・照合しています…";
+  status.textContent="CSVを読み込み・解析しています…";
+  const texts=await Promise.all(files.map(axisReadText));
   const infoMap=parseNetkeibaInfo(texts[infoIndex]),parsed=parseNetkeibaData(texts[dataIndex],infoMap);
   if(!parsed.rows.length)throw new Error("取り込める出走結果がありません。レース情報未照合："+parsed.missingInfo);
+  if(parsed.missingInfo>0)throw new Error("レース情報に照合できない行が"+parsed.missingInfo+"頭あります。info/dataのCSVが同じ期間か確認してください");
+  status.textContent="既存JRA実績との重複を確認しています…";
+  const existingRows=await axisGetAll("results","jra-results"),existingMap=new Map(existingRows.map(x=>[x.resultKey,x]));
+  const merged=parsed.rows.map(r=>{const old=existingMap.get(r.resultKey)||{};return {...old,...r,winPayout:r.winPayout||old.winPayout||0};});
   const db=await openAxisDB(),tx=db.transaction(["files","results"],"readwrite"),fs=tx.objectStore("files"),rs=tx.objectStore("results");
-  for(const r of parsed.rows){const existing=await new Promise((resolve,reject)=>{const q=rs.get(r.resultKey);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});rs.put({...existing,...r,winPayout:r.winPayout||existing?.winPayout||0});}
+  merged.forEach(r=>rs.put(r));
   files.forEach(f=>fs.put({id:"netkeiba|"+f.name+"|"+f.size+"|"+f.lastModified,dataset:"jra-results",name:f.name,size:f.size,type:"csv",importedAt:new Date().toISOString(),content:f}));
   await axisTxDone(tx);input.value="";
-  status.textContent=parsed.rows.length.toLocaleString()+"頭を取り込みました。レース情報 "+infoMap.size.toLocaleString()+"件 / オッズ欠損 "+parsed.missingOdds.toLocaleString()+"頭 / 着順不明等で除外 "+parsed.skipped.toLocaleString()+"頭 / レース情報未照合 "+parsed.missingInfo.toLocaleString()+"頭。既存JRA実績は保持・更新しました。";
-  await refreshJRAResultsSummary();
- }catch(e){status.textContent="取込失敗："+e.message+"。保存前の検証で停止しました。";}
+  status.textContent=merged.length.toLocaleString()+"頭を取り込みました。レース情報 "+infoMap.size.toLocaleString()+"件 / 単勝オッズ欠損 "+parsed.missingOdds.toLocaleString()+"頭 / 着順不明等で除外 "+parsed.skipped.toLocaleString()+"頭。既存JRA実績は保持し、同一レース・馬番のみ更新しました。";
+  await refreshJRAResultsSummary();await refreshDatasetSummary();
+ }catch(e){status.textContent="取込失敗："+e.message+"。今回の取込は保存していません。";}
 }
 function parseJRAResultsCSV(text){
  const rows=[];let row=[],cell="",quoted=false;
