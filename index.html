@@ -280,54 +280,47 @@ function runPrediction(){
 
 function parseBulkInput(){
  const raw=document.getElementById("bulkInput").value.trim();
- if(!raw)return alert("出走表を貼り付けてください");
- const lines=raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean), parsed=[];
- const seen=new Set();
- for(const line of lines){
-  if(/^(枠番|馬番|車番|番号|no\\.?|馬名|出走馬|horse|選手名)/i.test(line))continue;
-  let cells=(line.includes("\\t")?line.split("\\t"):line.split(/\\s{2,}|,/)).map(x=>x.trim()).filter(Boolean);
-  let number=null,name="",ability=70,condition=70;
-  // Tabular race cards: gate number + horse number + name, or horse number + name.
-  let numeric=[];
-  for(let i=0;i<Math.min(cells.length,4);i++){
-   if(/^\\d{1,2}$/.test(cells[i]))numeric.push({value:Number(cells[i]),index:i});
+ const status=document.getElementById("bulkStatus");
+ if(!raw){status.textContent="出走表を貼り付けてください。";return;}
+ const rows=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ const parsed=[],seen=new Set(),isHorse=sport==="horse";
+ for(const line of rows){
+  if(/^(枠番|馬番|車番|番号|no\.?|馬名|出走馬|選手名|氏名|選手)/i.test(line))continue;
+  let cells=line.includes("\t")?line.split("\t").map(x=>x.trim()):line.split(/,{1}/).map(x=>x.trim());
+  cells=cells.filter(Boolean);
+  let number=null,name="",ability=70,condition=70,extra1=70,extra2=70,extra3=70;
+  // Tab-separated JRA format: 枠番 / 馬番 / 馬名 / ...
+  if(isHorse && cells.length>=3 && /^\d{1,2}$/.test(cells[0]) && /^\d{1,2}$/.test(cells[1])){
+   number=Number(cells[1]);name=cells[2];
+  } else if(cells.length>=2 && /^\d{1,2}$/.test(cells[0])){
+   number=Number(cells[0]);name=cells[1];
+  } else if(cells.length>=2 && /^\d{1,2}$/.test(cells[1])){
+   name=cells[0];number=Number(cells[1]);
+  } else {
+   // Plain copied text: "枠-馬番 馬名" or "番号 馬名".
+   let m=line.match(/^\s*(\d{1,2})\s*[-－]\s*(\d{1,2})[\s、:：]+(.+?)\s*$/);
+   if(isHorse && m){number=Number(m[2]);name=m[3];}
+   if(!m){m=line.match(/^\s*(\d{1,2})[\s.、:：-]+(.+?)\s*$/);if(m){number=Number(m[1]);name=m[2];}}
   }
-  if(numeric.length>=2 && numeric[0].value<=8 && numeric[1].value>=1 && numeric[1].value<=18){
-   number=numeric[1].value;
-   name=cells[numeric[1].index+1]||"";
-  }else if(numeric.length>=1){
-   number=numeric[0].value;
-   name=cells[numeric[0].index+1]||"";
+  // Optional custom CSV: number,name,ability,condition,extra1,extra2,extra3
+  if(cells.length>=4 && /^\d{1,2}$/.test(cells[0]) && /^\d+(?:\.\d+)?$/.test(cells[2]) && /^\d+(?:\.\d+)?$/.test(cells[3])){
+   number=Number(cells[0]);name=cells[1];ability=Number(cells[2]);condition=Number(cells[3]);
+   if(cells[4]&&/^\d+(?:\.\d+)?$/.test(cells[4]))extra1=Number(cells[4]);
+   if(cells[5]&&/^\d+(?:\.\d+)?$/.test(cells[5]))extra2=Number(cells[5]);
+   if(cells[6]&&/^\d+(?:\.\d+)?$/.test(cells[6]))extra3=Number(cells[6]);
   }
-  // CSV form: name, ability, condition.
-  if(!name && cells.length>=3 && /^\\d+(\\.\\d+)?$/.test(cells[1]) && /^\\d+(\\.\\d+)?$/.test(cells[2])){
-   name=cells[0];ability=Number(cells[1]);condition=Number(cells[2]);number=parsed.length+1;
-  }
-  // Plain text form: "1 馬名", "1. 馬名", or "1 馬名 牡..."
-  if(!name){
-   const m=line.match(/^\\s*(\\d{1,2})[\\s.、:：-]+(.+?)\\s*$/);
-   if(m){number=Number(m[1]);name=m[2].split(/\\s{2,}/)[0].trim();}
-  }
-  // Remove common sex/age/weight/jockey tail fields without changing the horse name.
-  name=name.replace(/\\s+(牡|牝|セ|騎手|斤量|単勝|人気).*$/,"").trim();
-  name=name.replace(/^\\d+\\s*/,"").trim();
-  if(name && name.length<=40 && Number.isInteger(number) && number>=1 && number<=18 && !seen.has(number)){
-   if(cells.length>=4 && /^\\d+(\\.\\d+)?$/.test(cells[2]) && /^\\d+(\\.\\d+)?$/.test(cells[3])){
-    ability=Number(cells[2]);condition=Number(cells[3]);
-   }
-   if(ability>100||condition>100){ability=70;condition=70;}
-   parsed.push({number,name,ability,condition,extra1:70,extra2:70,extra3:70,line:""});
-   seen.add(number);
-  }
+  name=String(name||"").replace(/^\d+\s*/,"").replace(/\s+(牡|牝|セ|騎手|斤量|単勝|人気|A級|S級).*$/,"").trim();
+  if(!Number.isInteger(number)||number<1||number>(isHorse?18:9)||!name||name.length>50||seen.has(number))continue;
+  const vals=[ability,condition,extra1,extra2,extra3];
+  if(vals.some(v=>!Number.isFinite(v)||v<0||v>100)){ability=condition=extra1=extra2=extra3=70;}
+  parsed.push({number,name,ability,condition,extra1,extra2,extra3,line:""});
+  seen.add(number);
  }
- if(parsed.length<2)return alert("読み取れた出走者が2名未満です。馬番と馬名が同じ行にある形式で貼り付けてください。例：1\\t馬名A\\n2\\t馬名B");
- sport="horse";
- document.getElementById("horseBtn").classList.add("active","horse");
- document.getElementById("keirinBtn").classList.remove("active","keirin");
- competitors=parsed.sort((a,b)=>a.number-b.number);
+ if(parsed.length<2){status.textContent="2名以上を読み取れませんでした。番号と名前が同じ行にある形式で貼り付けてください。例：1 馬名A / 2 馬名B";return;}
+ competitors=parsed.sort((x,y)=>x.number-y.number);
  renderCompetitors();
  document.getElementById("prediction").classList.add("hidden");
- document.getElementById("bulkStatus").textContent=parsed.length+"頭を読み取りました。評価値70は仮の初期値です。出馬表から能力評価を取得したわけではないため、実際のデータに置き換えてください。";
+ status.textContent=parsed.length+(isHorse?"頭":"名")+"を読み取りました。能力・調子などの70点は仮の初期値です。実データがない項目は必ず修正してください。";
 }
 async function requestAIAnalysis(){
  if(!pending)return alert("先に通常の予測を実行してください");
