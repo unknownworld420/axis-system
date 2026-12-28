@@ -201,6 +201,14 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
   <p class="notice">率は過去実績の単純比率です。過去出走がない場合は0%とせず「データなし」として扱います。特徴量は予測材料であり、能力や勝率を保証する点数ではありません。</p>
  </div>
  <div class="panel">
+  <h2>JRA実績データ・時系列バックテスト</h2>
+  <p class="notice">JRA実績DBと時系列特徴量DBを馬番・レースキーで照合します。古い80%で方式を固定し、新しい20%で未使用検証します。</p>
+  <div class="actions"><button class="primary" onclick="runJRAResultsBacktest()">JRA過去データでバックテスト</button></div>
+  <div id="jraBacktestStatus" class="notice">時系列特徴量を生成した後に実行できます。</div>
+  <div id="jraBacktestResults"></div>
+  <p class="notice">初期モデルの比較用バックテストです。重みは暫定固定で自動最適化しません。単勝オッズがないため回収率・期待値は算出しません。</p>
+ </div>
+ <div class="panel">
   <h2>バックテスト</h2>
   <p class="notice">日付順に並べ、古い80%を調整用、新しい20%を未使用検証用として分割します。各レースの1着予測を比較します。入力評価値を使った検証であり、過去の出馬表から評価値を自動復元するものではありません。</p>
   <div class="actions"><button class="primary" onclick="runDatasetBacktest()">選択DBをバックテスト</button><button class="secondary" onclick="runLearningBacktest()">従来の学習データを検証</button><button class="secondary" onclick="exportLearningData()">学習データを出力</button><button class="secondary" onclick="clearLearningData()">学習データを削除</button></div>
