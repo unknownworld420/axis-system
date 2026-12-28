@@ -592,6 +592,7 @@ async function runJRAResultsBacktest(){
   const groups=new Map();let matched=0,missing=0;
   for(const r of results){
    const f=featureMap.get(r.resultKey);if(!f){missing++;continue;}
+   matched++;
    let g=groups.get(r.raceKey);if(!g){g={date:r.date,course:r.course,rows:[]};groups.set(r.raceKey,g);}
    g.rows.push({r,f});
   }
