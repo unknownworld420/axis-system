@@ -499,6 +499,7 @@ async function generateJRAFeatures(){
   while(dayStart<rows.length){
    const day=rows[dayStart].date;let dayEnd=dayStart;
    while(dayEnd<rows.length&&rows[dayEnd].date===day)dayEnd++;
+   const groupSize=dayEnd-dayStart;
    for(let i=dayStart;i<dayEnd;i++){
     const r=rows[i],h=String(r.horse||"").trim(),j=String(r.jockey||"").trim(),t=String(r.trainer||"").trim(),c=String(r.course||"").trim(),sf=String(r.surface||"").trim(),d=String(r.distance||"");
     const f={resultKey:r.resultKey,dataset:"jra-features",date:r.date,raceKey:r.raceKey,horse:r.horse,horseNumber:r.horseNumber};
@@ -522,7 +523,7 @@ async function generateJRAFeatures(){
    }
    processed=dayEnd;dayStart=dayEnd;
    if(pending.length>=1000)await flushFeatures();
-   if(processed%5000<dayEnd-(dayEnd-(dayEnd-dayStart))||processed===rows.length){
+   if(processed%5000<groupSize||processed===rows.length){
     status.textContent="特徴量を計算・保存中："+processed.toLocaleString()+" / "+rows.length.toLocaleString();
     await new Promise(resolve=>setTimeout(resolve,0));
    }
