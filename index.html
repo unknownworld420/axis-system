@@ -171,6 +171,18 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
   <div id="learningStatus" class="notice">過去データは未登録です。</div>
  </div>
  <div class="panel">
+  <h2>JRA / 地方競馬 データセット</h2>
+  <p class="notice">データはJRAと地方競馬で完全に分離して保存します。複数のCSV・JSONを一括選択できます。元ファイルは加工せずIndexedDBに保管し、AXIS形式に変換できたレースだけをバックテスト対象にします。</p>
+  <div class="fields">
+   <div><label>取込先データセット</label><select id="datasetTarget"><option value="jra">JRA / 中央競馬</option><option value="nar">NAR / 地方競馬</option></select></div>
+   <div><label>ファイルを選択（複数可）</label><input id="datasetFiles" type="file" multiple accept=".csv,.json,.zip,.parquet,application/json,text/csv,application/zip"></div>
+  </div>
+  <div class="actions"><button class="primary" onclick="importDatasetFiles()">選択ファイルを一括取込</button><button class="secondary" onclick="exportDataset()">選択DBをバックアップ</button><button class="danger" onclick="clearDataset()">選択DBを削除</button></div>
+  <div id="datasetStatus" class="notice">JRA・地方の保存領域を確認しています。</div>
+  <div id="datasetSummary" class="notice"></div>
+  <p class="notice">現在の変換対応はAXIS_LEARNING_V1 JSON / 指定列CSVです。ZIP・Parquetは元ファイルを保管しますが、内部データの自動変換は未対応です。公式配布ファイルの列仕様を確認してから専用変換器を追加します。</p>
+ </div>
+ <div class="panel">
   <h2>バックテスト</h2>
   <p class="notice">日付順に並べ、古い80%を調整用、新しい20%を未使用検証用として分割します。各レースの1着予測を比較します。入力評価値を使った検証であり、過去の出馬表から評価値を自動復元するものではありません。</p>
   <div class="actions"><button class="primary" onclick="runLearningBacktest()">バックテストを実行</button><button class="secondary" onclick="exportLearningData()">学習データを出力</button><button class="secondary" onclick="clearLearningData()">学習データを削除</button></div>
@@ -334,12 +346,84 @@ function runLearningBacktest(){
 }
 function exportLearningData(){downloadFile("axis-learning-data.json",JSON.stringify({format:"AXIS_LEARNING_V1",races:learningRaces},null,2),"application/json")}
 function clearLearningData(){if(!learningRaces.length)return;if(!confirm("取り込んだ過去データをすべて削除しますか？"))return;learningRaces=[];learningReport=null;saveLearningRaces();refreshLearningStatus();document.getElementById("learningResults").innerHTML="";document.getElementById("modelComparison").textContent="学習データを削除しました。"}
+
+// === AXIS DATASETS: JRA / NAR separated storage ===
+const AXIS_DB_NAME="axis_datasets_v1";
+let axisDbPromise=null;
+function openAxisDB(){
+ if(axisDbPromise)return axisDbPromise;
+ axisDbPromise=new Promise((resolve,reject)=>{
+  if(!("indexedDB" in window)){reject(new Error("このブラウザはIndexedDBに対応していません"));return}
+  const req=indexedDB.open(AXIS_DB_NAME,1);
+  req.onupgradeneeded=()=>{
+   const db=req.result;
+   if(!db.objectStoreNames.contains("races")){const st=db.createObjectStore("races",{keyPath:"raceKey"});st.createIndex("dataset","dataset",{unique:false})}
+   if(!db.objectStoreNames.contains("files")){const st=db.createObjectStore("files",{keyPath:"id"});st.createIndex("dataset","dataset",{unique:false})}
+  };
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error("DBを開けません"));
+ });
+ return axisDbPromise;
+}
+function axisTxDone(tx){return new Promise((resolve,reject)=>{tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("保存処理を中断しました"))})}
+async function axisGetAll(storeName,dataset){
+ const db=await openAxisDB();return new Promise((resolve,reject)=>{const tx=db.transaction(storeName,"readonly"),idx=tx.objectStore(storeName).index("dataset"),req=idx.getAll(dataset);req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error)})
+}
+async function axisSaveImported(dataset,files,races){
+ const db=await openAxisDB(),tx=db.transaction(["files","races"],"readwrite"),fs=tx.objectStore("files"),rs=tx.objectStore("races");
+ files.forEach(f=>fs.put(f));races.forEach(r=>rs.put({...r,dataset,raceKey:dataset+"|"+[r.date,r.venue,r.raceNo].join("|")}));
+ await axisTxDone(tx);
+}
+function axisReadText(file){return new Promise((resolve,reject)=>{const rd=new FileReader();rd.onload=()=>resolve(String(rd.result||""));rd.onerror=()=>reject(new Error(file.name+"を読み込めません"));rd.readAsText(file)})}
+async function refreshDatasetSummary(){
+ const el=document.getElementById("datasetSummary");if(!el)return;
+ try{
+  const [jr,jf,nr,nf]=await Promise.all([axisGetAll("races","jra"),axisGetAll("files","jra"),axisGetAll("races","nar"),axisGetAll("files","nar")]);
+  el.innerHTML="<b>JRA</b>：変換済み "+jr.length+"レース / 元ファイル "+jf.length+"件<br><b>地方競馬</b>：変換済み "+nr.length+"レース / 元ファイル "+nf.length+"件";
+ }catch(e){el.textContent="データベース確認エラー："+escapeHTML(e.message)}
+}
+async function importDatasetFiles(){
+ const input=document.getElementById("datasetFiles"),files=[...(input.files||[])],dataset=document.getElementById("datasetTarget").value,status=document.getElementById("datasetStatus");
+ if(!files.length){status.textContent="先にファイルを選択してください。";return}
+ status.textContent="ファイルを解析しています…";
+ try{
+  const stored=[],normalized=[];let converted=0,rawOnly=0;
+  for(const file of files){
+   const textContent=await axisReadText(file),ext=(file.name.split(".").pop()||"").toLowerCase();
+   const item={id:dataset+"|"+file.name+"|"+file.size+"|"+file.lastModified,dataset,name:file.name,size:file.size,type:ext,importedAt:new Date().toISOString(),content:textContent};
+   stored.push(item);
+   try{
+    let parsed;
+    if(ext==="csv")parsed=parseLearningCSV(textContent);
+    else if(ext==="json"){parsed=JSON.parse(textContent);if(Array.isArray(parsed))parsed={races:parsed};}
+    else throw new Error("現時点では元ファイル保管のみ");
+    const races=validateLearningRaces(parsed);races.forEach(r=>normalized.push(r));converted+=races.length;
+   }catch(parseError){rawOnly++}
+  }
+  await axisSaveImported(dataset,stored,normalized);
+  status.textContent=files.length+"ファイルを保管しました。AXIS形式に変換："+converted+"レース / 元ファイル保管のみ："+rawOnly+"件。";
+  input.value="";await refreshDatasetSummary();
+ }catch(e){status.textContent="取込失敗："+e.message+"。既存データは保持しています。"}
+}
+async function exportDataset(){
+ const dataset=document.getElementById("datasetTarget").value;
+ try{const [files,races]=await Promise.all([axisGetAll("files",dataset),axisGetAll("races",dataset)]);
+  downloadFile("axis-"+dataset+"-dataset-backup.json",JSON.stringify({format:"AXIS_DATASET_BACKUP_V1",dataset,files,races},null,2),"application/json");
+ }catch(e){alert("バックアップ失敗："+e.message)}
+}
+async function clearDataset(){
+ const dataset=document.getElementById("datasetTarget").value,label=dataset==="jra"?"JRA":"地方競馬";
+ if(!confirm(label+"データセットの元ファイルと変換済みデータをすべて削除しますか？"))return;
+ try{const db=await openAxisDB(),tx=db.transaction(["files","races"],"readwrite");
+  for(const storeName of ["files","races"]){const st=tx.objectStore(storeName),idx=st.index("dataset"),req=idx.openCursor(dataset);req.onsuccess=()=>{const cur=req.result;if(cur){cur.delete();cur.continue()}}}
+  await axisTxDone(tx);document.getElementById("datasetStatus").textContent=label+"データセットを削除しました。";await refreshDatasetSummary();
+ }catch(e){alert("削除失敗："+e.message)}
+}
 function showTab(name){
  document.querySelectorAll("main section").forEach(x=>x.classList.toggle("hidden",x.id!==name));
  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x.dataset.tab===name));
  if(name==="home")renderHome();
  if(name==="records")renderRecords();
- if(name==="learning")refreshLearningStatus();
+ if(name==="learning"){refreshLearningStatus();refreshDatasetSummary();}
  if(name==="settings"){renderValidation();refreshStorageSummary();}
 }
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
