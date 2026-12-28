@@ -489,7 +489,13 @@ async function generateJRAFeatures(){
   status.textContent="実績データを日付順に整理しています…";
   rows.sort((a,b)=>a.date.localeCompare(b.date)||a.raceKey.localeCompare(b.raceKey)||a.horseNumber-b.horseNumber);
   const horse=new Map(),jockey=new Map(),trainer=new Map(),course=new Map(),surface=new Map(),distance=new Map(),horseCourse=new Map(),horseSurface=new Map(),horseDistance=new Map();
-  const generated=[];let dayStart=0,processed=0;
+  const db=await openAxisDB();let dayStart=0,processed=0,pending=[];
+  async function flushFeatures(){
+   if(!pending.length)return;
+   const tx=db.transaction("features","readwrite"),store=tx.objectStore("features");
+   for(const feature of pending)store.put(feature);
+   await axisTxDone(tx);pending=[];
+  }
   while(dayStart<rows.length){
    const day=rows[dayStart].date;let dayEnd=dayStart;
    while(dayEnd<rows.length&&rows[dayEnd].date===day)dayEnd++;
@@ -505,9 +511,9 @@ async function generateJRAFeatures(){
     Object.assign(f,axisFeatureSnapshot(axisFeatureStat(horseCourse,h+"|"+c),"horseCourse"));
     Object.assign(f,axisFeatureSnapshot(axisFeatureStat(horseSurface,h+"|"+sf),"horseSurface"));
     Object.assign(f,axisFeatureSnapshot(axisFeatureStat(horseDistance,h+"|"+d),"horseDistance"));
-    generated.push(f);
+    pending.push(f);
    }
-   // Only after every runner on this date has its snapshot do today's results enter history.
+   // Today's results are added only after all same-day feature snapshots are created.
    for(let i=dayStart;i<dayEnd;i++){
     const r=rows[i],finish=Number(r.finish),h=String(r.horse||"").trim(),j=String(r.jockey||"").trim(),t=String(r.trainer||"").trim(),c=String(r.course||"").trim(),sf=String(r.surface||"").trim(),d=String(r.distance||"");
     axisFeatureAdd(horse,h,finish);axisFeatureAdd(jockey,j,finish);axisFeatureAdd(trainer,t,finish);
@@ -515,17 +521,14 @@ async function generateJRAFeatures(){
     axisFeatureAdd(horseCourse,h+"|"+c,finish);axisFeatureAdd(horseSurface,h+"|"+sf,finish);axisFeatureAdd(horseDistance,h+"|"+d,finish);
    }
    processed=dayEnd;dayStart=dayEnd;
-   if(processed%5000<dayEnd-dayStart||processed===rows.length){status.textContent="特徴量を計算中："+processed.toLocaleString()+" / "+rows.length.toLocaleString();await new Promise(resolve=>setTimeout(resolve,0));}
+   if(pending.length>=1000)await flushFeatures();
+   if(processed%5000<dayEnd-(dayEnd-(dayEnd-dayStart))||processed===rows.length){
+    status.textContent="特徴量を計算・保存中："+processed.toLocaleString()+" / "+rows.length.toLocaleString();
+    await new Promise(resolve=>setTimeout(resolve,0));
+   }
   }
-  status.textContent="計算完了。IndexedDBへ保存しています…";
-  const db=await openAxisDB();
-  for(let start=0;start<generated.length;start+=1000){
-   const tx=db.transaction("features","readwrite"),store=tx.objectStore("features");
-   for(let i=start;i<Math.min(start+1000,generated.length);i++)store.put(generated[i]);
-   await axisTxDone(tx);
-   status.textContent="保存中："+Math.min(start+1000,generated.length).toLocaleString()+" / "+generated.length.toLocaleString();
-  }
-  status.textContent=generated.length.toLocaleString()+"頭分の時系列特徴量を生成・保存しました。";
+  await flushFeatures();
+  status.textContent=processed.toLocaleString()+"頭分の時系列特徴量を生成・保存しました。";
   await refreshJRAFeatureSummary();
  }catch(e){status.textContent="生成失敗："+e.message}
 }
