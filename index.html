@@ -180,7 +180,17 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
   <div class="actions"><button class="primary" onclick="importDatasetFiles()">選択ファイルを一括取込</button><button class="secondary" onclick="exportDataset()">選択DBをバックアップ</button><button class="danger" onclick="clearDataset()">選択DBを削除</button></div>
   <div id="datasetStatus" class="notice">JRA・地方の保存領域を確認しています。</div>
   <div id="datasetSummary" class="notice"></div>
-  <p class="notice">現在の変換対応はAXIS_LEARNING_V1 JSON / 指定列CSVです。ZIP・Parquetは元ファイルを保管しますが、内部データの自動変換は未対応です。公式配布ファイルの列仕様を確認してから専用変換器を追加します。</p>
+  <p class="notice">現在の変換対応はAXIS_LEARNING_V1 JSON / 指定列CSVです。ZIP・Parquetは元ファイルを保管しますが、内部データの自動変換は未対応です。</p>
+ </div>
+ <div class="panel">
+  <h2>JRA実績CSV 専用取込</h2>
+  <p class="notice">添付サンプルの列構成（date, course, surface, distance, race, meeting, day, finish, horseNumber, horse, jockey, trainer, winPayout, source）に対応。1行＝1頭の実績として保存し、予測用LEARNINGデータには混ぜません。</p>
+  <label>JRA実績CSV（複数選択可）</label>
+  <input id="jraResultsFiles" class="file-input" type="file" accept=".csv,text/csv" multiple>
+  <div class="actions"><button class="primary" onclick="importJRAResultsCSV()">JRA実績CSVを取り込む</button><button class="secondary" onclick="exportJRAResults()">JRA実績DBを出力</button><button class="danger" onclick="clearJRAResults()">JRA実績DBを削除</button></div>
+  <div id="jraResultsStatus" class="notice">JRA実績データは未確認です。</div>
+  <div id="jraResultsSummary" class="notice"></div>
+  <p class="notice">このCSVに含まれない能力評価・調子・単勝オッズ等は補完しません。単勝払戻はCSV記録値をそのまま保持します。取込はJRA実績DBだけに保存されます。</p>
  </div>
  <div class="panel">
   <h2>バックテスト</h2>
@@ -354,11 +364,12 @@ function openAxisDB(){
  if(axisDbPromise)return axisDbPromise;
  axisDbPromise=new Promise((resolve,reject)=>{
   if(!("indexedDB" in window)){reject(new Error("このブラウザはIndexedDBに対応していません"));return}
-  const req=indexedDB.open(AXIS_DB_NAME,1);
+  const req=indexedDB.open(AXIS_DB_NAME,2);
   req.onupgradeneeded=()=>{
    const db=req.result;
    if(!db.objectStoreNames.contains("races")){const st=db.createObjectStore("races",{keyPath:"raceKey"});st.createIndex("dataset","dataset",{unique:false})}
    if(!db.objectStoreNames.contains("files")){const st=db.createObjectStore("files",{keyPath:"id"});st.createIndex("dataset","dataset",{unique:false})}
+   if(!db.objectStoreNames.contains("results")){const st=db.createObjectStore("results",{keyPath:"resultKey"});st.createIndex("dataset","dataset",{unique:false});st.createIndex("raceKey","raceKey",{unique:false})}
   };
   req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error("DBを開けません"));
  });
@@ -379,7 +390,83 @@ async function refreshDatasetSummary(){
  try{
   const [jr,jf,nr,nf]=await Promise.all([axisGetAll("races","jra"),axisGetAll("files","jra"),axisGetAll("races","nar"),axisGetAll("files","nar")]);
   el.innerHTML="<b>JRA</b>：変換済み "+jr.length+"レース / 元ファイル "+jf.length+"件<br><b>地方競馬</b>：変換済み "+nr.length+"レース / 元ファイル "+nf.length+"件";
+  await refreshJRAResultsSummary();
  }catch(e){el.textContent="データベース確認エラー："+escapeHTML(e.message)}
+}
+function parseJRAResultsCSV(text){
+ const rows=[];let row=[],cell="",quoted=false;
+ text=String(text||"").replace(/^\uFEFF/,"");
+ for(let i=0;i<text.length;i++){
+  const c=text[i],n=text[i+1];
+  if(quoted){if(c==='"'&&n==='"'){cell+='"';i++;}else if(c==='"')quoted=false;else cell+=c;}
+  else if(c==='"')quoted=true;
+  else if(c===","){row.push(cell);cell="";}
+  else if(c==="\n"){row.push(cell.replace(/\r$/,""));rows.push(row);row=[];cell="";}
+  else cell+=c;
+ }
+ if(cell.length||row.length){row.push(cell.replace(/\r$/,""));rows.push(row);}
+ if(quoted)throw new Error("CSVの引用符が閉じていません");
+ if(!rows.length)throw new Error("CSVが空です");
+ const headers=rows.shift().map(x=>x.trim());
+ const required=["date","course","surface","distance","race","meeting","day","finish","horseNumber","horse","jockey","trainer","winPayout","source"];
+ const missing=required.filter(x=>!headers.includes(x));if(missing.length)throw new Error("必要な列がありません："+missing.join(", "));
+ const at=Object.fromEntries(required.map(k=>[k,headers.indexOf(k)]));
+ const out=[],seen=new Set();let lineNo=1;
+ for(const cells of rows){
+  lineNo++;if(cells.every(x=>!String(x||"").trim()))continue;
+  const get=k=>String(cells[at[k]]??"").trim();
+  const date=get("date"),course=get("course"),surface=get("surface"),distance=Number(get("distance")),race=Number(get("race")),meeting=Number(get("meeting")),day=Number(get("day")),finish=Number(get("finish")),horseNumber=Number(get("horseNumber")),horse=get("horse");
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!course||!["芝","ダート","障害"].includes(surface)||!Number.isInteger(distance)||distance<=0||![race,meeting,day,finish,horseNumber].every(Number.isInteger)||race<1||race>12||meeting<1||day<1||finish<1||horseNumber<1||horseNumber>18||!horse)throw new Error(lineNo+"行目の値が不正です");
+  const raceKey=[date,course,meeting,day,race].join("|"),resultKey=raceKey+"|"+horseNumber;
+  if(seen.has(resultKey))throw new Error(lineNo+"行目で同一レース・馬番が重複しています");
+  seen.add(resultKey);
+  const winPayout=Number(get("winPayout"));if(!Number.isFinite(winPayout)||winPayout<0)throw new Error(lineNo+"行目のwinPayoutが不正です");
+  out.push({resultKey,raceKey,dataset:"jra-results",date,course,surface,distance,race,meeting,day,finish,horseNumber,horse,jockey:get("jockey"),trainer:get("trainer"),winPayout,source:get("source")});
+ }
+ if(!out.length)throw new Error("有効な出走結果行がありません");
+ return out;
+}
+async function importJRAResultsCSV(){
+ const input=document.getElementById("jraResultsFiles"),files=[...(input.files||[])],status=document.getElementById("jraResultsStatus");
+ if(!files.length){status.textContent="CSVファイルを選択してください。";return}
+ status.textContent="CSVを検証しています…";
+ try{
+  const all=[],stored=[];
+  for(const file of files){
+   if(!/\.csv$/i.test(file.name))throw new Error(file.name+" はCSVではありません");
+   const parsed=parseJRAResultsCSV(await axisReadText(file));
+   all.push(...parsed);
+   stored.push({id:"jra-results|"+file.name+"|"+file.size+"|"+file.lastModified,dataset:"jra-results",name:file.name,size:file.size,type:"csv",importedAt:new Date().toISOString(),content:file});
+  }
+  const seen=new Set();for(const r of all){if(seen.has(r.resultKey))throw new Error("選択したCSV間で同一レース・馬番が重複しています");seen.add(r.resultKey);}
+  const db=await openAxisDB(),tx=db.transaction(["files","results"],"readwrite"),fs=tx.objectStore("files"),rs=tx.objectStore("results");
+  stored.forEach(f=>fs.put(f));all.forEach(r=>rs.put(r));await axisTxDone(tx);
+  input.value="";status.textContent=files.length+"ファイル / "+all.length.toLocaleString()+"頭分をJRA実績DBへ保存しました。予測用学習データは変更していません。";
+  await refreshJRAResultsSummary();
+ }catch(e){status.textContent="取込失敗："+e.message+"。今回の取込は保存していません。"}
+}
+async function refreshJRAResultsSummary(){
+ const el=document.getElementById("jraResultsSummary");if(!el)return;
+ try{
+  const rows=await axisGetAll("results","jra-results"),races=new Set(rows.map(x=>x.raceKey)),dates=rows.map(x=>x.date).sort();
+  el.textContent=rows.length?("出走記録："+rows.length.toLocaleString()+"頭 / レース："+races.size.toLocaleString()+" / 期間："+dates[0]+" ～ "+dates[dates.length-1]):"JRA実績データは未登録です。";
+ }catch(e){el.textContent="実績DB確認エラー："+escapeHTML(e.message)}
+}
+async function exportJRAResults(){
+ try{
+  const rows=await axisGetAll("results","jra-results");
+  if(!rows.length){document.getElementById("jraResultsStatus").textContent="出力する実績データがありません。";return}
+  downloadFile("axis-jra-results-backup.json",JSON.stringify({format:"AXIS_JRA_RESULTS_V1",exportedAt:new Date().toISOString(),rows},null,2),"application/json");
+  document.getElementById("jraResultsStatus").textContent=rows.length.toLocaleString()+"頭分をJSONバックアップとして出力しました。";
+ }catch(e){document.getElementById("jraResultsStatus").textContent="出力失敗："+e.message}
+}
+async function clearJRAResults(){
+ if(!confirm("JRA実績DBの取込結果と元CSVファイルを削除しますか？予測履歴・学習データ・地方競馬DBは削除しません。"))return;
+ try{
+  const db=await openAxisDB(),tx=db.transaction(["files","results"],"readwrite");
+  for(const storeName of ["files","results"]){const st=tx.objectStore(storeName),idx=st.index("dataset"),req=idx.openCursor("jra-results");req.onsuccess=()=>{const cur=req.result;if(cur){cur.delete();cur.continue()}}}
+  await axisTxDone(tx);document.getElementById("jraResultsStatus").textContent="JRA実績DBを削除しました。";await refreshJRAResultsSummary();
+ }catch(e){document.getElementById("jraResultsStatus").textContent="削除失敗："+e.message}
 }
 async function runDatasetBacktest(){
  const dataset=document.getElementById("datasetTarget").value;
@@ -419,16 +506,16 @@ async function importDatasetFiles(){
 async function axisBlobToDataURL(blob){return new Promise((resolve,reject)=>{const rd=new FileReader();rd.onload=()=>resolve(String(rd.result));rd.onerror=()=>reject(rd.error);rd.readAsDataURL(blob)})}
 async function exportDataset(){
  const dataset=document.getElementById("datasetTarget").value;
- try{const [files,races]=await Promise.all([axisGetAll("files",dataset),axisGetAll("races",dataset)]);
+ try{const [files,races,results]=await Promise.all([axisGetAll("files",dataset),axisGetAll("races",dataset),axisGetAll("results",dataset)]);
   const portable=[];for(const f of files)portable.push({...f,content:await axisBlobToDataURL(f.content)});
-  downloadFile("axis-"+dataset+"-dataset-backup.json",JSON.stringify({format:"AXIS_DATASET_BACKUP_V1",dataset,files:portable,races},null,2),"application/json");
+  downloadFile("axis-"+dataset+"-dataset-backup.json",JSON.stringify({format:"AXIS_DATASET_BACKUP_V1",dataset,files:portable,races,results},null,2),"application/json");
  }catch(e){alert("バックアップ失敗："+e.message)}
 }
 async function clearDataset(){
  const dataset=document.getElementById("datasetTarget").value,label=dataset==="jra"?"JRA":"地方競馬";
  if(!confirm(label+"データセットの元ファイルと変換済みデータをすべて削除しますか？"))return;
- try{const db=await openAxisDB(),tx=db.transaction(["files","races"],"readwrite");
-  for(const storeName of ["files","races"]){const st=tx.objectStore(storeName),idx=st.index("dataset"),req=idx.openCursor(dataset);req.onsuccess=()=>{const cur=req.result;if(cur){cur.delete();cur.continue()}}}
+ try{const db=await openAxisDB(),tx=db.transaction(["files","races","results"],"readwrite");
+  for(const storeName of ["files","races","results"]){const st=tx.objectStore(storeName),idx=st.index("dataset"),req=idx.openCursor(dataset);req.onsuccess=()=>{const cur=req.result;if(cur){cur.delete();cur.continue()}}}
   await axisTxDone(tx);document.getElementById("datasetStatus").textContent=label+"データセットを削除しました。";await refreshDatasetSummary();
  }catch(e){alert("削除失敗："+e.message)}
 }
@@ -437,7 +524,7 @@ function showTab(name){
  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x.dataset.tab===name));
  if(name==="home")renderHome();
  if(name==="records")renderRecords();
- if(name==="learning"){refreshLearningStatus();refreshDatasetSummary();}
+ if(name==="learning"){refreshLearningStatus();refreshDatasetSummary();refreshJRAResultsSummary();}
  if(name==="settings"){renderValidation();refreshStorageSummary();}
 }
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
