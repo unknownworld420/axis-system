@@ -102,7 +102,7 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
 <div><label>距離（m）</label><select id="distance"><option value="">選択</option><option value="1000">1000</option><option value="1200">1200</option><option value="1400">1400</option><option value="1600">1600</option><option value="1700">1700</option><option value="1800">1800</option><option value="1900">1900</option><option value="2000">2000</option><option value="2100">2100</option><option value="2200">2200</option><option value="2300">2300</option><option value="2400">2400</option><option value="2500">2500</option><option value="2600">2600</option><option value="2800">2800</option><option value="3000">3000</option><option value="3200">3200</option><option value="3400">3400</option><option value="3600">3600</option></select></div>
 <div><label>芝・ダート</label><select id="surface"><option value="">未設定</option><option>芝</option><option>ダート</option></select></div>
 <div><label>馬場状態</label><select id="trackCondition"><option value="">未設定</option><option>良</option><option>稍重</option><option>重</option><option>不良</option></select></div>
-<div><label>購入予算（円）</label><select id="betBudget"><option value="0">0円</option><option value="5000">5,000円</option><option value="10000">10,000円</option><option value="15000">15,000円</option><option value="20000">20,000円</option><option value="25000" selected>25,000円</option><option value="30000">30,000円</option><option value="40000">40,000円</option><option value="50000">50,000円</option><option value="60000">60,000円</option><option value="100000">100,000円</option></select></div>
+<div><label for="betBudget">購入予算（選択）</label><select id="betBudget"><option value="0">0円</option><option value="5000">5,000円</option><option value="10000">10,000円</option><option value="15000">15,000円</option><option value="20000">20,000円</option><option value="25000" selected>25,000円</option><option value="30000">30,000円</option><option value="40000">40,000円</option><option value="50000">50,000円</option><option value="60000">60,000円</option><option value="100000">100,000円</option></select><label for="betBudgetCustom">または金額を直接入力（円）</label><input id="betBudgetCustom" type="number" min="0" step="100" inputmode="numeric" placeholder="例：35000"><p class="notice">直接入力した金額が優先されます。空欄なら上の選択金額を使用します。</p></div>
 </div><p class="notice">G1イベントを選ぶと開催場・距離・芝ダートの標準情報を自動設定します。開催日と年ごとの変更は必ず確認してください。</p>
  </div>
 <div class="panel">
@@ -305,7 +305,7 @@ function runPrediction(){
   distance:Number(document.getElementById("distance").value)||null,
   surface:document.getElementById("surface").value,
   trackCondition:document.getElementById("trackCondition").value,
-  budget:Math.max(0,Number(document.getElementById("betBudget").value)||0),
+  budget:Math.max(0,Number(document.getElementById("betBudgetCustom").value.trim()!==""?document.getElementById("betBudgetCustom").value:document.getElementById("betBudget").value)||0),
   competitors:JSON.parse(JSON.stringify(competitors)),ranked,dataSnapshot:pendingDataSnapshot,actual:[],createdAt:new Date().toISOString()
  };
  document.getElementById("resultInfo").textContent=
