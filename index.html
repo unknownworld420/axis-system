@@ -237,7 +237,14 @@ function calculatePrediction(list){
  const max=Math.max(...scored.map(x=>x.score));
  const weights=scored.map(x=>Math.exp((x.score-max)/12));
  const total=weights.reduce((a,b)=>a+b,0);
- scored.forEach((x,i)=>x.winProbability=weights[i]/total*100);
+ const allOdds=scored.every(x=>Number(x.winOdds)>=1);
+ const marketWeights=allOdds?scored.map(x=>1/Number(x.winOdds)):null;
+ const marketTotal=allOdds?marketWeights.reduce((a,b)=>a+b,0):0;
+ scored.forEach((x,i)=>{
+  x.winProbability=weights[i]/total*100;
+  x.marketProbability=allOdds?marketWeights[i]/marketTotal*100:null;
+  x.marketEdge=allOdds?x.winProbability-x.marketProbability:null;
+ });
  scored.sort((a,b)=>b.score-a.score);
  return scored;
 }
@@ -246,7 +253,8 @@ function runPrediction(){
  const venue=document.getElementById("venue").value.trim();
  const raceNo=document.getElementById("raceNo").value.trim();
  if(!venue||!raceNo)return alert("開催場とレース番号を入力してください");
- if(competitors.length<2)return alert("出走者を2名以上入力してください");
+ if(competitors.length<2)return alert("出走馬を2頭以上入力してください");
+ if(new Set(competitors.map(c=>Number(c.number))).size!==competitors.length)return alert("馬番が重複しています。馬番を確認してください");
  if(competitors.some(c=>!c.name.trim()))return alert("全員の名前を入力してください");
  for(const c of competitors){
   for(const k of ["ability","condition","extra1","extra2","extra3"]){
@@ -273,7 +281,7 @@ function runPrediction(){
    <div class="rank">${i+1}</div>
    <div><strong>${escapeHTML(x.number)}番 ${escapeHTML(x.name)}</strong>
     <div class="bar"><i style="width:${Math.max(0,Math.min(100,x.winProbability))}%"></i></div>
-    <small class="muted">スコア ${x.score.toFixed(1)}</small>
+    <small class="muted">スコア ${x.score.toFixed(1)} / ${x.marketProbability===null?"単勝オッズ未入力":"市場目安 "+x.marketProbability.toFixed(1)+"%・モデル差 "+(x.marketEdge>=0?"+":"")+x.marketEdge.toFixed(1)+"pt"}</small>
    </div>
    <strong>${x.winProbability.toFixed(1)}%</strong>
   </div>`).join("");
@@ -393,7 +401,8 @@ async function requestAIAnalysis(){
  btn.disabled=true;btn.textContent="AI分析中...";out.classList.remove("hidden");box.textContent="分析を実行しています...";
  try{
   const race={date:pending.date,venue:pending.venue,raceNo:pending.raceNo,raceName:pending.raceName,
-   horses:pending.competitors.map(x=>({number:x.number,name:x.name,ability:x.ability,condition:x.condition,jockeyRating:x.extra1,courseFit:x.extra2,paceRating:x.extra3})),
+   distance:pending.distance,surface:pending.surface,trackCondition:pending.trackCondition,
+   horses:pending.competitors.map(x=>({number:x.number,name:x.name,ability:x.ability,condition:x.condition,jockeyRating:x.extra1,courseFit:x.extra2,paceRating:x.extra3,distanceGroundFit:x.extra4,winOdds:x.winOdds})),
    modelRanking:pending.ranked.map(x=>({number:x.number,name:x.name,score:Number(x.score.toFixed(2)),relativeShare:Number(x.winProbability.toFixed(2))}))};
   const response=await fetch("https://axis-ai-api.ryota1g41.workers.dev/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sport:pending.sport,race})});
   const data=await response.json();
@@ -460,10 +469,18 @@ function showRecord(id){
  const predicted=r.ranked.slice(0,3).map(x=>Number(x.number));
  const hit=r.actual?.length?predicted[0]===r.actual[0]:null;
  const top3hit=r.actual?.length?predicted.some(n=>r.actual.includes(n)):null;
+ const actualTop3=(r.actual||[]).slice(0,3).sort((a,b)=>a-b);
+ const ticketHits=r.actual?.length?(r.tickets||[]).filter(t=>{
+  const nums=t.numbers.map(Number).sort((a,b)=>a-b);
+  if(t.type==="umaren")return nums.join("-")===r.actual.slice(0,2).sort((a,b)=>a-b).join("-");
+  if(t.type==="wide")return nums.every(n=>r.actual.slice(0,3).includes(n));
+  if(t.type==="trio")return nums.join("-")===actualTop3.join("-");
+  return false;
+}).length:null;
  el.innerHTML=`<div class="panel"><h3>予測上位3名</h3>
  ${r.ranked.slice(0,3).map((x,i)=>`${i+1}位：${escapeHTML(x.number)}番 ${escapeHTML(x.name)} (${x.winProbability.toFixed(1)}%)`).join("<br>")}
  <hr style="border-color:var(--line);margin:14px 0">
- ${r.actual?.length?`実際の着順：${r.actual.join(" → ")}<br>1着的中：${hit?"的中":"不的中"}<br>上位3名に3着以内が含まれる：${top3hit?"あり":"なし"}`:"結果未登録"}
+ ${r.actual?.length?`実際の着順：${r.actual.join(" → ")}<br>1着的中：${hit?"的中":"不的中"}<br>上位3名に3着以内が含まれる：${top3hit?"あり":"なし"}<br>保存した買い目の的中：${ticketHits}/${(r.tickets||[]).length}点`:"結果未登録"}
  </div>`;
 }
 function deleteRecord(id){
