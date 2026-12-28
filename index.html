@@ -99,7 +99,14 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
    <div><label>レース名・グレード</label><input id="raceName" placeholder="例：有馬記念 / G1"></div>
   </div>
  </div>
- <div class="panel">
+<div class="panel">
+  <h2>出走表の一括入力</h2>
+  <p class="notice">コピーした出走表を貼り付け。対応形式：馬番・馬名のタブ区切り／「馬番 馬名」形式／名前,能力,調子のCSV。読み取り後、評価値は必ず確認してください。</p>
+  <textarea id="bulkInput" rows="6" style="width:100%;background:#0b1118;color:var(--text);border:1px solid #354452;border-radius:9px;padding:12px" placeholder="1&#9;馬名A&#10;2&#9;馬名B&#10;3&#9;馬名C"></textarea>
+  <div class="actions"><button class="secondary" onclick="parseBulkInput()">出走者データに変換</button><button class="secondary" onclick="document.getElementById('bulkInput').value=''">入力を消去</button></div>
+  <div id="bulkStatus" class="notice"></div>
+ </div>
+  <div class="panel">
   <h2>出走データ</h2>
   <p class="notice">各項目を0〜100で入力。評価値は同じ基準で入力してください。</p>
   <div id="competitors"></div>
@@ -116,6 +123,8 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
   <div class="notice" id="resultInfo"></div>
   <div id="ranking"></div>
   <div class="actions"><button class="primary" onclick="savePrediction()">この予測を保存</button></div>
+  <div class="actions"><button class="secondary" onclick="requestAIAnalysis()">AIによる展開分析</button></div>
+  <div id="aiResult" class="panel hidden"><h3>AXIS AI ANALYSIS</h3><div id="aiText" class="notice" style="white-space:pre-wrap"></div></div>
  </div>
 </section>
 
@@ -130,6 +139,7 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
  <div class="sub">データのバックアップと復元</div>
  <div class="panel">
   <h2>データ管理</h2>
+  <p class="notice">旧版の保存データ（axis_system_v02）は削除・上書きしません。旧版データの自動変換は未対応です。旧版を開ける状態でバックアップを保管してください。</p>
   <p class="notice">データはこの端末のブラウザ内に保存されます。ブラウザのデータ削除や端末変更に備えて、定期的にバックアップしてください。</p>
   <div class="actions">
    <button class="primary" onclick="exportJSON()">JSONバックアップ</button>
@@ -267,6 +277,52 @@ function runPrediction(){
   </div>`).join("");
  document.getElementById("prediction").classList.remove("hidden");
 }
+
+function parseBulkInput(){
+ const raw=document.getElementById("bulkInput").value.trim();
+ if(!raw)return alert("出走表を貼り付けてください");
+ const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean), parsed=[];
+ for(const line of lines){
+  if(/^(馬番|枠番|番号|no\.?|馬名|出走馬)/i.test(line))continue;
+  let cells=(line.includes("\t")?line.split("\t"):line.split(",")).map(x=>x.trim());
+  let number=null,name="",ability=70,condition=70;
+  if(cells.length>=2 && /^\d{1,2}$/.test(cells[0])){
+   number=Number(cells[0]);name=cells[1];
+   if(cells.length>=4 && /^\d+(\.\d+)?$/.test(cells[2]) && /^\d+(\.\d+)?$/.test(cells[3])){ability=Number(cells[2]);condition=Number(cells[3]);}
+  }else if(cells.length>=3 && /^\d+(\.\d+)?$/.test(cells[1]) && /^\d+(\.\d+)?$/.test(cells[2])){
+   name=cells[0];ability=Number(cells[1]);condition=Number(cells[2]);number=parsed.length+1;
+  }else{
+   const m=line.match(/^\s*(\d{1,2})[\s.、:：-]+(.+?)\s*$/);
+   if(m){number=Number(m[1]);name=m[2].split(/\s{2,}/)[0].trim();}
+  }
+  name=name.replace(/\s+(牡|牝|セ|騎手|斤量).*$/,"").trim();
+  if(name && name.length<=40){if(!number)number=parsed.length+1;parsed.push({number,name,ability,condition,extra1:70,extra2:70,extra3:70,line:""});}
+ }
+ const unique=parsed.filter((x,i,a)=>a.findIndex(y=>y.number===x.number)===i);
+ if(unique.length<2)return alert("2名以上を読み取れません。『1 馬名』または『馬名,能力,調子』形式で貼り付けてください");
+ sport="horse";
+ document.getElementById("horseBtn").classList.add("active","horse");
+ document.getElementById("keirinBtn").classList.remove("active","keirin");
+ competitors=unique;renderCompetitors();document.getElementById("prediction").classList.add("hidden");
+ document.getElementById("bulkStatus").textContent=unique.length+"頭を読み取りました。能力・調子などの初期値70は仮値です。実データに修正してから分析してください。";
+}
+async function requestAIAnalysis(){
+ if(!pending)return alert("先に通常の予測を実行してください");
+ const btn=document.querySelector('button[onclick="requestAIAnalysis()"]'),out=document.getElementById("aiResult"),box=document.getElementById("aiText");
+ btn.disabled=true;btn.textContent="AI分析中...";out.classList.remove("hidden");box.textContent="分析を実行しています...";
+ try{
+  const race={date:pending.date,venue:pending.venue,raceNo:pending.raceNo,raceName:pending.raceName,
+   horses:pending.competitors.map(x=>({number:x.number,name:x.name,ability:x.ability,condition:x.condition,jockeyRating:x.extra1,courseFit:x.extra2,paceRating:x.extra3})),
+   modelRanking:pending.ranked.map(x=>({number:x.number,name:x.name,score:Number(x.score.toFixed(2)),relativeShare:Number(x.winProbability.toFixed(2))}))};
+  const response=await fetch("https://axis-ai-api.ryota1g41.workers.dev/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sport:pending.sport,race})});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||data.message||("HTTP "+response.status));
+  if(!data.analysis)throw new Error("AI分析結果が空です。Worker側のモデル設定を確認してください。");
+  box.textContent=data.analysis;
+ }catch(e){box.textContent="AI分析に失敗しました："+e.message+"\nCloudflare WorkerのPOSTテストとモデル設定を確認してください。";}
+ finally{btn.disabled=false;btn.textContent="AIによる展開分析";}
+}
+
 function savePrediction(){
  if(!pending)return;
  if(records.some(r=>r.id===pending.id))return alert("この予測は保存済みです");
