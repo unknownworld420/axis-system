@@ -51,7 +51,7 @@ button.danger{background:#351e25;color:#ffaaaa;border:1px solid #71404a;border-r
 .record{padding:14px 0;border-bottom:1px solid var(--line)}
 .record strong{display:block;margin-bottom:5px}
 footer{text-align:center;color:#647381;font-size:11px;padding:25px}
-.notice{font-size:12px;color:var(--muted);line-height:1.7}
+.notice{font-size:12px;color:var(--muted);line-height:1.7}.combo-section{margin-top:18px}.combo-table{width:100%;border-collapse:collapse;font-size:12px}.combo-table th,.combo-table td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.combo-table th{color:var(--muted)}.combo-table input{width:78px;padding:8px}.positive{color:var(--lime);font-weight:800}.negative{color:var(--red)}.plan-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.plan-summary .stat strong{font-size:18px}.overflow{overflow-x:auto}@media(max-width:520px){.combo-table{font-size:11px}.combo-table th,.combo-table td{padding:8px 4px}.combo-table input{width:65px}.plan-summary{grid-template-columns:1fr}}
 @media(max-width:520px){.grid{grid-template-columns:1fr}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding-left:12px;padding-right:12px}}
 </style>
 </head>
@@ -69,27 +69,23 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
 <main>
 <section id="home">
  <h1>分析を、検証可能に。</h1>
- <div class="sub">HORSE × KEIRIN / Prediction & Validation</div>
+ <div class="sub">JRA HORSE / Prediction, Betting & Validation</div>
  <div class="stats">
   <div class="stat"><small>保存レース</small><strong id="statRaces">0</strong></div>
   <div class="stat"><small>予測記録</small><strong id="statPred">0</strong></div>
   <div class="stat"><small>検証済み</small><strong id="statDone">0</strong></div>
  </div>
  <div class="grid" style="margin-top:16px">
-  <div class="panel"><span class="tag">JRA</span><h2 style="margin-top:14px">AXIS HORSE</h2><p class="muted">競馬分析エンジン</p><button class="primary" onclick="openAnalysis('horse')">競馬を分析</button></div>
-  <div class="panel"><span class="tag" style="background:#173332;color:var(--cyan)">KEIRIN</span><h2 style="margin-top:14px">AXIS KEIRIN</h2><p class="muted">競輪分析エンジン</p><button class="primary" style="background:var(--cyan)" onclick="openAnalysis('keirin')">競輪を分析</button></div>
+  <div class="panel"><span class="tag">JRA / PRIORITY</span><h2 style="margin-top:14px">AXIS HORSE</h2><p class="muted">出馬表 → 評価 → 組み合わせ確率 → 期待値 → 結果検証</p><button class="primary" onclick="openAnalysis('horse')">競馬を分析</button></div>
  </div>
  <div class="panel"><h2>最近の記録</h2><div id="recent" class="muted">まだ記録がありません。</div></div>
- <p class="notice">※予測は入力データに基づく参考値です。的中や利益を保証するものではありません。</p>
+ <p class="notice">※予測確率は未校正の暫定モデル値です。出馬表・成績・オッズの自動取得は未実装です。的中や利益を保証しません。</p>
 </section>
 
 <section id="analysis" class="hidden">
  <h1>RACE ANALYSIS</h1>
- <div class="sub">レース情報と出走データを入力</div>
- <div class="sport">
-  <button id="horseBtn" class="active horse" onclick="setSport('horse')">JRA / 競馬</button>
-  <button id="keirinBtn" onclick="setSport('keirin')">KEIRIN / 競輪</button>
- </div>
+ <div class="sub">JRA / 出馬表・評価・オッズを入力</div>
+ <div class="sport"><button id="horseBtn" class="active horse" onclick="setSport('horse')">JRA / 競馬</button></div>
  <div class="panel">
   <h2>レース情報</h2>
   <div class="fields">
@@ -97,6 +93,10 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
    <div><label>開催場</label><input id="venue" placeholder="例：中山・立川"></div>
    <div><label>レース番号</label><input id="raceNo" placeholder="例：11R"></div>
    <div><label>レース名・グレード</label><input id="raceName" placeholder="例：有馬記念 / G1"></div>
+   <div><label>距離（m）</label><input id="distance" type="number" min="800" max="4000" placeholder="例：2500"></div>
+   <div><label>芝・ダート</label><select id="surface"><option value="">未設定</option><option>芝</option><option>ダート</option></select></div>
+   <div><label>馬場状態</label><select id="trackCondition"><option value="">未設定</option><option>良</option><option>稍重</option><option>重</option><option>不良</option></select></div>
+   <div><label>購入予算（円）</label><input id="betBudget" type="number" min="0" step="100" value="25000"></div>
   </div>
  </div>
 <div class="panel">
@@ -108,7 +108,7 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
  </div>
   <div class="panel">
   <h2>出走データ</h2>
-  <p class="notice">各項目を0〜100で入力。評価値は同じ基準で入力してください。</p>
+  <p class="notice">各評価は0〜100。根拠のない70点は仮値です。単勝オッズ・組み合わせオッズは最新値を手入力してください。</p>
   <div id="competitors"></div>
   <div class="actions">
    <button class="secondary" onclick="addCompetitor()">＋ 出走者を追加</button>
@@ -122,6 +122,7 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
   <h2>ANALYSIS RESULT</h2>
   <div class="notice" id="resultInfo"></div>
   <div id="ranking"></div>
+  <div id="combinationPlan"></div>
   <div class="actions"><button class="primary" onclick="savePrediction()">この予測を保存</button></div>
   <div class="actions"><button class="secondary" onclick="requestAIAnalysis()">AIによる展開分析</button></div>
   <div id="aiResult" class="panel hidden"><h3>AXIS AI ANALYSIS</h3><div id="aiText" class="notice" style="white-space:pre-wrap"></div></div>
@@ -156,7 +157,7 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
  </div>
  <div class="panel">
   <h2>注意事項</h2>
-  <p class="notice">現バージョンは手入力データによるスコアリングモデルです。公式データ・リアルタイムオッズ・過去成績の自動取得は行いません。表示する確率はモデル内の相対評価であり、実測校正済みの勝率ではありません。</p>
+  <p class="notice">現段階は手入力・貼り付けデータによる暫定モデルです。公式出馬表・過去成績・リアルタイムオッズの自動取得、および勝率の実測校正は未実装です。単勝・組み合わせ確率はモデル内の相対推定であり、実測勝率ではありません。</p>
  </div>
 </section>
 </main>
@@ -168,6 +169,7 @@ let records=loadRecords();
 let sport="horse";
 let pending=null;
 let competitors=[];
+let comboOdds={};
 
 function loadRecords(){
  try{return JSON.parse(localStorage.getItem(STORE_KEY)||"[]")}catch(e){return []}
@@ -183,19 +185,15 @@ function showTab(name){
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 function openAnalysis(type){setSport(type);showTab("analysis")}
 function setSport(type){
- sport=type;
- document.getElementById("horseBtn").classList.toggle("active",type==="horse");
- document.getElementById("keirinBtn").classList.toggle("active",type==="keirin");
- document.getElementById("horseBtn").classList.toggle("horse",type==="horse");
- document.getElementById("keirinBtn").classList.toggle("keirin",type==="keirin");
+ sport="horse";
+ document.getElementById("horseBtn").classList.add("active","horse");
  competitors=[];
- const count=type==="horse"?8:7;
- for(let i=0;i<count;i++)competitors.push(newCompetitor(i+1));
+ for(let i=0;i<8;i++)competitors.push(newCompetitor(i+1));
  renderCompetitors();
  document.getElementById("prediction").classList.add("hidden");
 }
 function newCompetitor(n){
- return {number:n,name:"",ability:70,condition:70,extra1:70,extra2:70,extra3:70,line:""};
+ return {number:n,name:"",ability:70,condition:70,extra1:70,extra2:70,extra3:70,extra4:70,winOdds:"",line:""};
 }
 function renderCompetitors(){
  const box=document.getElementById("competitors");
@@ -210,6 +208,8 @@ function renderCompetitors(){
    <div><label>${sport==="horse"?"騎手評価":"戦術・位置取り"} 0〜100</label><input type="number" min="0" max="100" value="${c.extra1}" onchange="updateCompetitor(${i},'extra1',this.value)"></div>
    <div><label>${sport==="horse"?"コース適性":"ライン評価"} 0〜100</label><input type="number" min="0" max="100" value="${c.extra2}" onchange="updateCompetitor(${i},'extra2',this.value)"></div>
    <div><label>${sport==="horse"?"枠・展開評価":"機動力・脚質"} 0〜100</label><input type="number" min="0" max="100" value="${c.extra3}" onchange="updateCompetitor(${i},'extra3',this.value)"></div>
+   <div><label>距離・馬場適性 0〜100</label><input type="number" min="0" max="100" value="${c.extra4??70}" onchange="updateCompetitor(${i},'extra4',this.value)"></div>
+   <div><label>単勝オッズ（任意）</label><input type="number" min="1" step="0.1" value="${escapeHTML(c.winOdds??"")}" placeholder="例：4.8" onchange="updateCompetitor(${i},'winOdds',this.value)"></div>
    ${sport==="keirin"?`<div><label>ライン情報</label><input value="${escapeHTML(c.line)}" placeholder="例：1-2-5" onchange="updateCompetitor(${i},'line',this.value)"></div>`:""}
   </div>
  </div>`).join("");
@@ -219,7 +219,7 @@ function escapeHTML(s){
 }
 function updateCompetitor(i,key,value){
  if(!competitors[i])return;
- competitors[i][key]=["name","line"].includes(key)?value:Number(value);
+ competitors[i][key]=["name","line","winOdds"].includes(key)?value:Number(value);
 }
 function addCompetitor(){
  if(competitors.length>=18)return alert("最大18名までです");
@@ -230,10 +230,7 @@ function removeCompetitor(){
  competitors.pop();renderCompetitors();
 }
 function scoreCompetitor(c){
- if(sport==="horse"){
-  return c.ability*.45+c.condition*.20+c.extra1*.15+c.extra2*.10+c.extra3*.10;
- }
- return c.ability*.40+c.condition*.20+c.extra1*.15+c.extra2*.15+c.extra3*.10;
+ return Number(c.ability)*.30+Number(c.condition)*.25+Number(c.extra1)*.15+Number(c.extra2)*.10+Number(c.extra3)*.05+Number(c.extra4??70)*.15;
 }
 function calculatePrediction(list){
  const scored=list.map(c=>({...c,score:scoreCompetitor(c)}));
@@ -256,13 +253,18 @@ function runPrediction(){
    if(!Number.isFinite(Number(c[k]))||c[k]<0||c[k]>100)return alert("評価値は0〜100で入力してください");
   }
  }
+ const oddsInvalid=competitors.some(c=>String(c.winOdds??"").trim()!==""&&(!Number.isFinite(Number(c.winOdds))||Number(c.winOdds)<1));
+ if(oddsInvalid)return alert("単勝オッズは1.0以上の数値で入力してください");
  const ranked=calculatePrediction(competitors);
+ comboOdds={};
  pending={
-  id:Date.now().toString(),
-  sport,date,venue,raceNo,
+  id:Date.now().toString(),sport:"horse",date,venue,raceNo,
   raceName:document.getElementById("raceName").value.trim(),
-  competitors:JSON.parse(JSON.stringify(competitors)),
-  ranked,actual:[],createdAt:new Date().toISOString()
+  distance:Number(document.getElementById("distance").value)||null,
+  surface:document.getElementById("surface").value,
+  trackCondition:document.getElementById("trackCondition").value,
+  budget:Math.max(0,Number(document.getElementById("betBudget").value)||0),
+  competitors:JSON.parse(JSON.stringify(competitors)),ranked,actual:[],createdAt:new Date().toISOString()
  };
  document.getElementById("resultInfo").textContent=
   `${sport==="horse"?"JRA 競馬":"競輪"} / ${date||"日付未設定"} / ${venue} ${raceNo} / ${ranked.length}名`;
@@ -275,7 +277,70 @@ function runPrediction(){
    </div>
    <strong>${x.winProbability.toFixed(1)}%</strong>
   </div>`).join("");
+ renderBettingPlan();
  document.getElementById("prediction").classList.remove("hidden");
+}
+
+
+function orderedFinishProbability(order,strengths){
+ let remaining=strengths.reduce((a,b)=>a+b,0),p=1;
+ for(const idx of order){if(remaining<=0)return 0;p*=strengths[idx]/remaining;remaining-=strengths[idx];}
+ return p;
+}
+function permute3(a){return [[a[0],a[1],a[2]],[a[0],a[2],a[1]],[a[1],a[0],a[2]],[a[1],a[2],a[0]],[a[2],a[0],a[1]],[a[2],a[1],a[0]]];}
+function combinationCandidates(type){
+ const list=pending.ranked,max=Math.max(...list.map(x=>x.score));
+ const strengths=list.map(x=>Math.exp((x.score-max)/12)),out=[];
+ if(type==="umaren"||type==="wide"){
+  for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
+   let p=0;
+   if(type==="umaren")p=orderedFinishProbability([i,j],strengths)+orderedFinishProbability([j,i],strengths);
+   else for(let k=0;k<list.length;k++)if(k!==i&&k!==j)for(const order of permute3([i,j,k]))p+=orderedFinishProbability(order,strengths);
+   const nums=[Number(list[i].number),Number(list[j].number)].sort((a,b)=>a-b);
+   out.push({key:(type==="umaren"?"u-":"w-")+nums.join("-"),numbers:nums,probability:p});
+  }
+ }else{
+  for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++)for(let k=j+1;k<list.length;k++){
+   let p=0;for(const order of permute3([i,j,k]))p+=orderedFinishProbability(order,strengths);
+   const nums=[Number(list[i].number),Number(list[j].number),Number(list[k].number)].sort((a,b)=>a-b);
+   out.push({key:"t-"+nums.join("-"),numbers:nums,probability:p});
+  }
+ }
+ return out.sort((a,b)=>b.probability-a.probability);
+}
+function setComboOdds(key,value){comboOdds[key]=value;renderBettingPlan();}
+function yen(n){return Math.floor(n).toLocaleString("ja-JP")+"円";}
+function buildBetRecommendations(){
+ const specs=[{type:"umaren",label:"馬連",ratio:.60,limit:12},{type:"wide",label:"ワイド",ratio:.25,limit:12},{type:"trio",label:"3連複",ratio:.15,limit:20}],out=[];
+ for(const spec of specs){
+  const positive=combinationCandidates(spec.type).slice(0,spec.limit).map(c=>{
+   const odds=Number(comboOdds[c.key]);return {...c,type:spec.type,label:spec.label,odds:odds>=1?odds:null,ev:odds>=1?c.probability*odds-1:null};
+  }).filter(c=>c.ev!==null&&c.ev>0).sort((a,b)=>b.ev-a.ev).slice(0,5);
+  const pool=Math.floor((pending.budget||0)*spec.ratio/100)*100;
+  if(positive.length&&pool>=100){const each=Math.floor(pool/positive.length/100)*100;positive.forEach((p,i)=>out.push({...p,stake:i===positive.length-1?pool-each*(positive.length-1):each}));}
+ }
+ return out.filter(x=>x.stake>=100);
+}
+function renderBettingPlan(){
+ if(!pending)return;const host=document.getElementById("combinationPlan");
+ const sections=[{type:"umaren",label:"馬連",cap:12},{type:"wide",label:"ワイド",cap:12},{type:"trio",label:"3連複",cap:20}],tickets=buildBetRecommendations();
+ const spent=tickets.reduce((a,b)=>a+b.stake,0),budget=pending.budget||0;
+ let html='<div class="panel"><h2>BETTING STRATEGY</h2><p class="notice">順位モデルから算出した組み合わせ確率です。オッズは手入力。候補は各券種のモデル確率上位のみ表示します。</p><div class="plan-summary"><div class="stat"><small>設定予算</small><strong>'+yen(budget)+'</strong></div><div class="stat"><small>期待値プラス候補</small><strong>'+tickets.length+'点</strong></div><div class="stat"><small>配分予定額</small><strong>'+yen(spent)+'</strong></div></div>';
+ for(const sec of sections){
+  html+='<div class="combo-section"><h3>'+sec.label+' <span class="muted">／上位 '+sec.cap+'組</span></h3><div class="overflow"><table class="combo-table"><thead><tr><th>買い目</th><th>モデル確率</th><th>オッズ</th><th>期待値</th></tr></thead><tbody>';
+  combinationCandidates(sec.type).slice(0,sec.cap).forEach(c=>{
+   const odds=Number(comboOdds[c.key]),valid=Number.isFinite(odds)&&odds>=1,ev=valid?c.probability*odds-1:null;
+   const text=ev===null?"—":(ev>=0?"+":"")+(ev*100).toFixed(1)+"%",cls=ev===null?"":ev>0?"positive":"negative";
+   html+='<tr><td>'+c.numbers.join("-")+'</td><td>'+(c.probability*100).toFixed(2)+'%</td><td><input type="number" min="1" step="0.1" placeholder="入力" value="'+(valid?odds:"")+'" onchange="setComboOdds(\''+c.key+'\',this.value)"></td><td class="'+cls+'">'+text+'</td></tr>';
+  });
+  html+='</tbody></table></div></div>';
+ }
+ html+='<div class="panel"><h3>購入候補</h3>';
+ if(tickets.length){html+='<p class="notice">期待値プラスと算出された候補のみ。予算配分は馬連60%・ワイド25%・3連複15%。該当候補がない券種の予算は使用しません。</p><div class="overflow"><table class="combo-table"><thead><tr><th>券種</th><th>買い目</th><th>オッズ</th><th>期待値</th><th>金額</th></tr></thead><tbody>';
+ tickets.forEach(t=>html+='<tr><td>'+t.label+'</td><td>'+t.numbers.join("-")+'</td><td>'+t.odds.toFixed(1)+'</td><td class="positive">+'+(t.ev*100).toFixed(1)+'%</td><td>'+yen(t.stake)+'</td></tr>');
+ html+='</tbody></table></div>';}else html+='<p class="notice">期待値プラス候補はありません。オッズ未入力、またはモデル期待値が0以下の場合は購入候補を出しません。</p>';
+ html+='</div><p class="notice">重要：確率は未校正の暫定モデル値です。実測勝率ではなく、期待値プラス表示も利益を保証しません。全組み合わせではなく、表示対象の上位候補だけを評価しています。</p></div>';
+ host.innerHTML=html;pending.tickets=tickets;
 }
 
 function parseBulkInput(){
