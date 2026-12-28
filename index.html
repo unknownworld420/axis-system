@@ -206,7 +206,7 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
   <div class="actions"><button class="primary" onclick="runJRAResultsBacktest()">JRA過去データでバックテスト</button></div>
   <div id="jraBacktestStatus" class="notice">時系列特徴量を生成した後に実行できます。</div>
   <div id="jraBacktestResults"></div>
-  <p class="notice">初期モデルの比較用バックテストです。重みは暫定固定で自動最適化しません。単勝オッズがないため回収率・期待値は算出しません。</p>
+  <p class="notice">初期モデルの比較用バックテストです。任意列 winOdds を含むJRA実績CSVを再取込すると、単勝オッズがある検証レースに限り予測1位を各100円購入した過去実績回収率を表示します。オッズがないレースは除外し、カバー率を併記します。過去の実現回収率は将来の期待値を保証しません。</p>
  </div>
  <div class="panel">
   <h2>バックテスト</h2>
