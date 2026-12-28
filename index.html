@@ -89,15 +89,15 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
  <div class="panel">
   <h2>レース情報</h2>
   <div class="fields">
-   <div><label>開催日</label><input id="raceDate" type="date"></div>
-   <div><label>開催場</label><input id="venue" placeholder="例：中山・立川"></div>
-   <div><label>レース番号</label><input id="raceNo" placeholder="例：11R"></div>
-   <div><label>レース名・グレード</label><input id="raceName" placeholder="例：有馬記念 / G1"></div>
-   <div><label>距離（m）</label><input id="distance" type="number" min="800" max="4000" placeholder="例：2500"></div>
-   <div><label>芝・ダート</label><select id="surface"><option value="">未設定</option><option>芝</option><option>ダート</option></select></div>
-   <div><label>馬場状態</label><select id="trackCondition"><option value="">未設定</option><option>良</option><option>稍重</option><option>重</option><option>不良</option></select></div>
-   <div><label>購入予算（円）</label><input id="betBudget" type="number" min="0" step="100" value="25000"></div>
-  </div>
+<div><label>開催日（カレンダー）</label><input id="raceDate" type="date"></div>
+<div><label>開催場</label><select id="venue"><option value="">開催場を選択</option><option>札幌</option><option>函館</option><option>福島</option><option>新潟</option><option>東京</option><option>中山</option><option>中京</option><option>京都</option><option>阪神</option><option>小倉</option></select></div>
+<div><label>レース番号</label><select id="raceNo"><option value="">選択</option><option>1R</option><option>2R</option><option>3R</option><option>4R</option><option>5R</option><option>6R</option><option>7R</option><option>8R</option><option>9R</option><option>10R</option><option>11R</option><option>12R</option></select></div>
+<div><label>レース名・イベント</label><select id="raceName"><option value="">レースを選択</option><option>その他</option><option>フェブラリーステークス</option><option>高松宮記念</option><option>大阪杯</option><option>桜花賞</option><option>皐月賞</option><option>天皇賞（春）</option><option>NHKマイルカップ</option><option>ヴィクトリアマイル</option><option>オークス</option><option>日本ダービー</option><option>安田記念</option><option>宝塚記念</option><option>スプリンターズステークス</option><option>秋華賞</option><option>菊花賞</option><option>天皇賞（秋）</option><option>エリザベス女王杯</option><option>マイルチャンピオンシップ</option><option>ジャパンカップ</option><option>チャンピオンズカップ</option><option>阪神ジュベナイルフィリーズ</option><option>朝日杯フューチュリティステークス</option><option>有馬記念</option><option>ホープフルステークス</option></select></div>
+<div><label>距離（m）</label><select id="distance"><option value="">選択</option><option value="1000">1000</option><option value="1200">1200</option><option value="1400">1400</option><option value="1600">1600</option><option value="1700">1700</option><option value="1800">1800</option><option value="1900">1900</option><option value="2000">2000</option><option value="2100">2100</option><option value="2200">2200</option><option value="2300">2300</option><option value="2400">2400</option><option value="2500">2500</option><option value="2600">2600</option><option value="2800">2800</option><option value="3000">3000</option><option value="3200">3200</option><option value="3400">3400</option><option value="3600">3600</option></select></div>
+<div><label>芝・ダート</label><select id="surface"><option value="">未設定</option><option>芝</option><option>ダート</option></select></div>
+<div><label>馬場状態</label><select id="trackCondition"><option value="">未設定</option><option>良</option><option>稍重</option><option>重</option><option>不良</option></select></div>
+<div><label>購入予算（円）</label><select id="betBudget"><option value="0">0円</option><option value="5000">5,000円</option><option value="10000">10,000円</option><option value="15000">15,000円</option><option value="20000">20,000円</option><option value="25000" selected>25,000円</option><option value="30000">30,000円</option><option value="40000">40,000円</option><option value="50000">50,000円</option><option value="60000">60,000円</option><option value="100000">100,000円</option></select></div>
+</div><p class="notice">G1イベントを選ぶと開催場・距離・芝ダートの標準情報を自動設定します。開催日と年ごとの変更は必ず確認してください。</p>
  </div>
 <div class="panel">
   <h2>出馬表画像から読み取り</h2>
@@ -111,6 +111,12 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
   <textarea id="ocrText" rows="5" class="ocr-result" placeholder="画像を読み取ると抽出テキストが表示されます"></textarea>
   <div class="actions"><button class="secondary" onclick="convertOCRToBulk()">抽出結果を出走表入力欄へ</button></div>
  </div>
+ <div class="panel">
+<h2>オッズ取り込み（画像・PDF・テキスト）</h2>
+<p class="notice">画像・PDF・TXT・CSVから単勝・馬連・ワイド・3連複オッズを読み込みます。OCR結果は必ず確認してください。</p>
+<label>オッズ資料</label><input id="oddsFile" class="file-input" type="file" accept="image/png,image/jpeg,image/webp,application/pdf,text/plain,text/csv,.txt,.csv">
+<div class="actions"><button class="secondary" id="oddsReadButton" onclick="readOddsFile()" disabled>資料を読み取る</button><button class="secondary" onclick="applyOddsText()">オッズを反映</button></div>
+<label>抽出テキスト（修正可能）</label><textarea id="oddsText" rows="7" class="ocr-result" placeholder="例：5-6-12 1.49% 25.6&#10;1 馬名 3.4"></textarea><div id="oddsStatus" class="notice ocr-status">資料を選択してください。</div></div>
  <div class="panel">
   <h2>出走表の一括入力</h2>
   <p class="notice">コピーした出走表を貼り付け。対応形式：馬番・馬名・騎手名のタブ区切り／「馬番 馬名」形式／名前,能力,調子のCSV。タブ区切り例：1\t馬名\t騎手名。読み取り後、評価値は必ず確認してください。</p>
@@ -366,6 +372,7 @@ function renderBettingPlan(){
 
 
 let selectedRacecardImage=null;
+let selectedOddsFile=null;
 let ocrWorkerPromise=null;
 document.getElementById("racecardImage").addEventListener("change",function(){
  const file=this.files?.[0],preview=document.getElementById("racecardPreview"),button=document.getElementById("ocrButton"),status=document.getElementById("ocrStatus");
@@ -406,6 +413,22 @@ async function runRacecardOCR(){
   status.textContent="読み取りエラー："+e.message;
  }finally{button.disabled=!selectedRacecardImage;button.textContent="画像を読み取る";}
 }
+const EVENT_PRESETS={
+"フェブラリーステークス":{venue:"東京",distance:1600,surface:"ダート"},"高松宮記念":{venue:"中京",distance:1200,surface:"芝"},"大阪杯":{venue:"阪神",distance:2000,surface:"芝"},"桜花賞":{venue:"阪神",distance:1600,surface:"芝"},"皐月賞":{venue:"中山",distance:2000,surface:"芝"},"天皇賞（春）":{venue:"京都",distance:3200,surface:"芝"},"NHKマイルカップ":{venue:"東京",distance:1600,surface:"芝"},"ヴィクトリアマイル":{venue:"東京",distance:1600,surface:"芝"},"オークス":{venue:"東京",distance:2400,surface:"芝"},"日本ダービー":{venue:"東京",distance:2400,surface:"芝"},"安田記念":{venue:"東京",distance:1600,surface:"芝"},"宝塚記念":{venue:"阪神",distance:2200,surface:"芝"},"スプリンターズステークス":{venue:"中山",distance:1200,surface:"芝"},"秋華賞":{venue:"京都",distance:2000,surface:"芝"},"菊花賞":{venue:"京都",distance:3000,surface:"芝"},"天皇賞（秋）":{venue:"東京",distance:2000,surface:"芝"},"エリザベス女王杯":{venue:"京都",distance:2200,surface:"芝"},"マイルチャンピオンシップ":{venue:"京都",distance:1600,surface:"芝"},"ジャパンカップ":{venue:"東京",distance:2400,surface:"芝"},"チャンピオンズカップ":{venue:"中京",distance:1800,surface:"ダート"},"阪神ジュベナイルフィリーズ":{venue:"阪神",distance:1600,surface:"芝"},"朝日杯フューチュリティステークス":{venue:"阪神",distance:1600,surface:"芝"},"有馬記念":{venue:"中山",distance:2500,surface:"芝"},"ホープフルステークス":{venue:"中山",distance:2000,surface:"芝"}
+};
+document.getElementById("raceName").addEventListener("change",function(){const p=EVENT_PRESETS[this.value];if(!p)return;document.getElementById("venue").value=p.venue;document.getElementById("distance").value=String(p.distance);document.getElementById("surface").value=p.surface;});
+document.getElementById("oddsFile").addEventListener("change",function(){selectedOddsFile=this.files?.[0]||null;document.getElementById("oddsReadButton").disabled=!selectedOddsFile;document.getElementById("oddsStatus").textContent=selectedOddsFile?selectedOddsFile.name+" を選択しました。":"資料を選択してください。";});
+async function readOddsFile(){const file=selectedOddsFile;if(!file)return;const status=document.getElementById("oddsStatus"),out=document.getElementById("oddsText"),button=document.getElementById("oddsReadButton");button.disabled=true;status.textContent="資料を読み取り中...";try{
+if(file.type==="text/plain"||file.type==="text/csv"||/\.(txt|csv)$/i.test(file.name)){out.value=await file.text();status.textContent="テキストを読み込みました。確認してオッズを反映してください。";return;}
+const Tesseract=await loadTesseract();let pages=[];if(file.type==="application/pdf"||/\.pdf$/i.test(file.name)){
+if(!window.pdfjsLib)await new Promise((resolve,reject)=>{const sc=document.createElement("script");sc.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";sc.onload=resolve;sc.onerror=()=>reject(new Error("PDFライブラリ取得失敗"));document.head.appendChild(sc);});window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";const pdf=await window.pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;for(let n=1;n<=Math.min(pdf.numPages,5);n++){const page=await pdf.getPage(n),v=page.getViewport({scale:2}),canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");canvas.width=v.width;canvas.height=v.height;await page.render({canvasContext:ctx,viewport:v}).promise;pages.push(canvas);}
+}else if(/^image\/(png|jpeg|webp)$/.test(file.type))pages.push(file);else throw new Error("対応形式は画像・PDF・TXT・CSVです");
+const texts=[];for(let i=0;i<pages.length;i++){status.textContent="OCR "+(i+1)+"/"+pages.length;const r=await Tesseract.recognize(pages[i],"jpn+eng");texts.push(r.data.text||"");}out.value=texts.join("\n\n");status.textContent="読み取り完了。数字・小数点・買い目を確認してから反映してください。";
+}catch(e){status.textContent="読み取りエラー："+e.message;}finally{button.disabled=!selectedOddsFile;}}
+function applyOddsText(){const raw=document.getElementById("oddsText").value,status=document.getElementById("oddsStatus");if(!raw.trim()){status.textContent="テキストが空です。";return;}let combos=0,wins=0,unmatched=0;const lines=raw.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).split(/\r?\n/);
+for(const line of lines){const m=line.match(/(?:^|\s)(\d{1,2})\s*[-－―ー]\s*(\d{1,2})(?:\s*[-－―ー]\s*(\d{1,2}))?/);if(m){const ns=[Number(m[1]),Number(m[2]),...(m[3]?[Number(m[3])]:[])].sort((a,b)=>a-b),tail=line.slice(m.index+m[0].length),vs=tail.match(/\d+(?:\.\d+)?/g)||[],odds=vs.length?Number(vs[vs.length-1]):NaN;if(odds>=1){const k=(ns.length===2?"u-":"t-")+ns.join("-"),wk="w-"+ns.join("-");if(ns.length===2&&(comboOdds[k]!==undefined||comboOdds[wk]!==undefined)){if(comboOdds[k]!==undefined){comboOdds[k]=String(odds);combos++;}if(comboOdds[wk]!==undefined){comboOdds[wk]=String(odds);combos++;}}else if(ns.length===3&&comboOdds["t-"+ns.join("-")]!==undefined){comboOdds["t-"+ns.join("-")]=String(odds);combos++;}else unmatched++;}continue;}
+const w=line.match(/^\s*(\d{1,2})\s+(.+?)\s+(\d{1,3}(?:\.\d+)?)\s*(?:倍)?\s*$/);if(w){const h=competitors.find(c=>Number(c.number)===Number(w[1])),v=Number(w[3]);if(h&&v>=1){h.winOdds=String(v);wins++;}else unmatched++;}}
+renderCompetitors();if(pending)renderBettingPlan();status.textContent="反映："+combos+"件（組み合わせ）／"+wins+"件（単勝）。未照合 "+unmatched+"行。値を確認してください。";}
 function convertOCRToBulk(){
  const raw=document.getElementById("ocrText").value.trim(),status=document.getElementById("ocrStatus");
  if(!raw){status.textContent="OCR抽出テキストがありません。";return;}
