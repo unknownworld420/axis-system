@@ -636,7 +636,7 @@ function exportCSV(){
  const csv="\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\n");
  downloadFile("axis-system-records.csv",csv,"text/csv;charset=utf-8");
 }
-document.getElementById("raceDate").value=new Date().toISOString().slice(0,10);
+const localToday=new Date();document.getElementById("raceDate").value=[localToday.getFullYear(),String(localToday.getMonth()+1).padStart(2,"0"),String(localToday.getDate()).padStart(2,"0")].join("-");
 setSport("horse");renderHome();
 </script>
 </body>
