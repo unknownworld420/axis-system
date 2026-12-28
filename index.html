@@ -621,6 +621,15 @@ async function runJRAResultsBacktest(){
   const modelRows=modelDefs.map(([mode,label])=>({label,m:jraMeasureRaces(test,mode)}));
   const optimized=jraOptimizeWeights(races.slice(0,cut));
   const optimizedTest=jraMeasureWeights(test,optimized.weights);
+  const baselineWeights=[.40,.20,.15,.15,.10];
+  const featureNames=["馬の過去勝率","馬の複勝圏率","騎手勝率","馬×競馬場勝率","馬×距離勝率"];
+  const baselineTest=jraMeasureWeights(test,baselineWeights);
+  const ablationRows=featureNames.map((name,i)=>{
+   const w=baselineWeights.slice();w[i]=0;
+   const sum=w.reduce((a,b)=>a+b,0),normalized=w.map(x=>x/sum);
+   const m=jraMeasureWeights(test,normalized);
+   return {label:name,m,delta:m.first-baselineTest.first};
+  });
   const pct=x=>(x*100).toFixed(2)+"%";
   const details=[];
   for(const race of test.slice(0,10)){
@@ -637,6 +646,8 @@ async function runJRAResultsBacktest(){
    '<table><tr><th>特徴量</th><th>候補重み</th></tr>'+["馬の過去勝率","馬の複勝圏率","騎手勝率","馬×競馬場勝率","馬×距離勝率"].map((name,i)=>'<tr><td>'+name+'</td><td>'+(optimized.weights[i]*100).toFixed(1)+'%</td></tr>').join("")+'</table>'+
    '<p class="notice">学習期間1位的中率：'+(optimized.trainAccuracy*100).toFixed(2)+'% / 未使用検証期間の候補モデル：'+(optimizedTest.first*100).toFixed(2)+'% / 現行基準モデル：'+(jraMeasureRaces(test,"full").first*100).toFixed(2)+'%。候補は自動採用しません。</p>'+
    '<p class="notice">モデル比較は同じ検証レースで固定ルールを比較。自動学習・自動採用は行いません。馬の過去成績のみ／馬＋騎手／馬＋競馬場・距離／全特徴量の順です。</p>'+
+   '<h3>⑤ 特徴量貢献度（1項目除外テスト）</h3><p class="notice">未使用検証期間で基準モデルから特徴量を1つずつ除外し、残りの重みを再正規化して比較。1位1着率の差がマイナスなら、その特徴量を除いた方が成績が上がったことを示します。これは因果効果ではなく、このモデル・期間における比較です。</p>'+
+   '<table><tr><th>除外した特徴量</th><th>1位1着率</th><th>基準との差</th><th>上位3頭に勝馬</th></tr>'+ablationRows.map(x=>'<tr><td>'+x.label+'</td><td>'+pct(x.m.first)+'</td><td>'+(x.delta>0?"+":"")+(x.delta*100).toFixed(2)+'pt</td><td>'+pct(x.m.winnerTop3)+'</td></tr>').join("")+'</table>'+
    '<h3>全特徴量モデルの検証例（最大10件）</h3><table><tr><th>日付</th><th>競馬場</th><th>頭数</th><th>予測1位</th><th>着順</th><th>実際の1着</th></tr>'+details.map(d=>'<tr><td>'+d.date+'</td><td>'+escapeHTML(d.course)+'</td><td>'+d.field+'</td><td>'+escapeHTML(d.pick)+'</td><td>'+d.finish+'着</td><td>'+escapeHTML(d.winner)+'</td></tr>').join("")+'</table>';
   status.textContent="拡張バックテスト完了。年度別・競馬場別・4モデル比較を未使用期間"+test.length.toLocaleString()+"レースで評価しました。";
  }catch(e){status.textContent="バックテスト失敗："+e.message;}
