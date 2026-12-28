@@ -190,7 +190,7 @@ footer{text-align:center;color:#647381;font-size:11px;padding:25px}
   <div class="actions"><button class="primary" onclick="importJRAResultsCSV()">JRA実績CSVを取り込む</button><button class="secondary" onclick="exportJRAResults()">JRA実績DBを出力</button><button class="danger" onclick="clearJRAResults()">JRA実績DBを削除</button></div>
   <div id="jraResultsStatus" class="notice">JRA実績データは未確認です。</div>
   <div id="jraResultsSummary" class="notice"></div>
-  <p class="notice">このCSVに含まれない能力評価・調子・単勝オッズ等は補完しません。単勝払戻はCSV記録値をそのまま保持します。取込はJRA実績DBだけに保存されます。</p>
+  <p class="notice">必須列以外に任意列 winOdds, gate, weight, going, time, bodyWeight, bodyWeightDiff を取り込めます。単勝オッズは数値（例：3.2）。既存レコードと同じレース・馬番なら再取込で任意列を更新できます。単勝払戻はCSV記録値をそのまま保持します。データがない項目は補完しません。</p>
  </div>
  <div class="panel">
   <h2>時系列特徴量生成エンジン</h2>
@@ -427,7 +427,8 @@ function parseJRAResultsCSV(text){
  const headers=rows.shift().map(x=>x.trim());
  const required=["date","course","surface","distance","race","meeting","day","finish","horseNumber","horse","jockey","trainer","winPayout","source"];
  const missing=required.filter(x=>!headers.includes(x));if(missing.length)throw new Error("必要な列がありません："+missing.join(", "));
- const at=Object.fromEntries(required.map(k=>[k,headers.indexOf(k)]));
+ const optional=["winOdds","gate","weight","going","time","bodyWeight","bodyWeightDiff"];
+ const at=Object.fromEntries([...required,...optional].map(k=>[k,headers.indexOf(k)]));
  const out=[],seen=new Set();let lineNo=1;
  for(const cells of rows){
   lineNo++;if(cells.every(x=>!String(x||"").trim()))continue;
@@ -438,7 +439,11 @@ function parseJRAResultsCSV(text){
   if(seen.has(resultKey))throw new Error(lineNo+"行目で同一レース・馬番が重複しています");
   seen.add(resultKey);
   const winPayout=Number(get("winPayout"));if(!Number.isFinite(winPayout)||winPayout<0)throw new Error(lineNo+"行目のwinPayoutが不正です");
-  out.push({resultKey,raceKey,dataset:"jra-results",date,course,surface,distance,race,meeting,day,finish,horseNumber,horse,jockey:get("jockey"),trainer:get("trainer"),winPayout,source:get("source")});
+  const optionalValue=k=>at[k]>=0?String(cells[at[k]]??"").trim():"";
+  const oddsText=optionalValue("winOdds"),winOdds=oddsText===""?null:Number(oddsText);
+  if(winOdds!==null&&(!Number.isFinite(winOdds)||winOdds<=0))throw new Error(lineNo+"行目のwinOddsが不正です");
+  const numericOptional=k=>{const v=optionalValue(k);if(v==="")return null;const n=Number(v);if(!Number.isFinite(n))throw new Error(lineNo+"行目の"+k+"が不正です");return n;};
+  out.push({resultKey,raceKey,dataset:"jra-results",date,course,surface,distance,race,meeting,day,finish,horseNumber,horse,jockey:get("jockey"),trainer:get("trainer"),winPayout,winOdds,gate:numericOptional("gate"),weight:numericOptional("weight"),going:optionalValue("going")||null,time:optionalValue("time")||null,bodyWeight:numericOptional("bodyWeight"),bodyWeightDiff:numericOptional("bodyWeightDiff"),source:get("source")});
  }
  if(!out.length)throw new Error("有効な出走結果行がありません");
  return out;
@@ -671,6 +676,16 @@ async function runJRAResultsBacktest(){
   const yearAblations=[...yearGroups.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([k,v])=>({label:k+"年",rows:jraAblationForGroup(v,baselineWeights)}));
   const venueAblations=[...venueGroups.entries()].sort((a,b)=>a[0].localeCompare(b[0],"ja")).map(([k,v])=>({label:k,rows:jraAblationForGroup(v,baselineWeights)}));
   const walkForwardRows=jraWalkForward(races);
+  let oddsBets=0,oddsHits=0,oddsStake=0,oddsReturn=0;
+  for(const race of test){
+   const ranked=[...race.rows].sort((a,b)=>jraBacktestScore(b.f,"full")-jraBacktestScore(a.f,"full"));
+   const pick=ranked[0].r;
+   if(Number.isFinite(Number(pick.winOdds))&&Number(pick.winOdds)>0){
+    oddsBets++;oddsStake+=100;
+    if(Number(pick.finish)===1){oddsHits++;oddsReturn+=Number(pick.winPayout)||0;}
+   }
+  }
+  const oddsCoverage=oddsBets/(test.length||1),historicalROI=oddsStake?oddsReturn/oddsStake-1:null;
   const pct=x=>(x*100).toFixed(2)+"%";
   const details=[];
   for(const race of test.slice(0,10)){
@@ -681,6 +696,7 @@ async function runJRAResultsBacktest(){
   out.innerHTML='<div class="stats"><div class="stat"><small>対象全レース</small><strong>'+races.length.toLocaleString()+'</strong></div><div class="stat"><small>未使用検証レース</small><strong>'+test.length.toLocaleString()+'</strong></div><div class="stat"><small>照合出走馬</small><strong>'+matched.toLocaleString()+'</strong></div></div>'+
    '<p class="notice">照合内訳：直接キー '+directMatched.toLocaleString()+'件 / 複合キー '+fallbackMatched.toLocaleString()+'件 / 未照合 '+missing.toLocaleString()+'件。検証期間：'+test[0].date+' ～ '+test[test.length-1].date+'。全て同一の未使用検証期間で比較しています。</p>'+
    '<h3>① 年度別成績</h3>'+jraMetricsTable(years)+
+   '<h3>参考：単勝オッズ付きレースの実績回収率</h3><p class="notice">予測1位を各100円購入した仮想集計。オッズ付き '+oddsBets.toLocaleString()+'/'+test.length.toLocaleString()+'レース（カバー率 '+pct(oddsCoverage)+'）、的中 '+oddsHits.toLocaleString()+'件。'+(historicalROI===null?'単勝オッズ付きデータがないため回収率は算出できません。':'払戻合計 '+oddsReturn.toLocaleString()+'円 / 投資 '+oddsStake.toLocaleString()+'円 / 実績回収率 '+pct(historicalROI+1)+' / 収支 '+(oddsReturn-oddsStake).toLocaleString()+'円。')+'これは過去の実現回収率であり、将来の期待値を保証しません。</p>'+
    '<h3>② 競馬場別成績</h3>'+jraMetricsTable(venues)+
    '<h3>③ モデル比較</h3>'+jraMetricsTable(modelRows)+
    '<h3>④ 学習期間のみで調整した重み候補</h3><p class="notice">学習期間：'+races[0].date+' ～ '+races[cut-1].date+'。未使用検証期間：'+test[0].date+' ～ '+test[test.length-1].date+'。</p>'+
